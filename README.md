@@ -2,12 +2,21 @@
 
 Find recent funding announcements and YC launches, rank startups by PM fit, and review source links, people, and configured job boards. The Python pipeline uses Groq directly.
 
+## Live dashboard
+
+[Open Startup Signal Tracker on GitHub Pages](https://codegeekabhi.github.io/startup-signal-tracker/)
+
+Search startups by company, sector, or contact. Filter by funding stage, signal type, or live PM opening. Each company card shows its PM-fit score, source links, and any named contacts. When a source provides a LinkedIn profile link, the card shows it. Otherwise, it offers a LinkedIn people search.
+
+Click **Save run to Excel** to download the full snapshot, including source links, contacts, and checked job listings. The dashboard shows when the latest snapshot was generated.
+
 ## Publish on GitHub Pages
 
 1. Open **Settings → Pages** and set **Source** to **GitHub Actions**.
 2. Add a repository Actions secret named `GROQ_API_KEY` under **Settings → Secrets and variables → Actions**.
-3. Merge the changes into `main`, or run **Refresh and publish tracker** from the Actions tab once the workflow is in `main`. The deployment step reports the site URL.
-4. Optional Actions variables:
+3. Confirm that `.github/workflows/pages.yml`, `requirements-refresh.txt`, and the `site/` folder are on `main`. The workflow runs automatically when changes land on `main`. To run it manually, open [Actions](https://github.com/codegeekAbhi/startup-signal-tracker/actions), select **Refresh and publish tracker**, and click **Run workflow**.
+4. Once deployment succeeds, open **Settings → Pages → Visit site** to confirm the dashboard is live.
+5. Optional Actions variables:
    - `GROQ_MODEL` sets a specific model. The refresh otherwise chooses an available text model.
    - `PM_JOB_BOARDS` maps displayed company names to known public board slugs, for example `{"Example Company":"greenhouse/example","Another Company":"lever/another"}`. The dashboard distinguishes a board with no matches from a board that was not checked.
 
