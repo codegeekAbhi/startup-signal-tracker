@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>News | Startup Signal Tracker</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="news.js"></script>
+</head>
+<body>
+  <main>
+    <nav class="top-nav" aria-label="Main navigation">
+      <a href="index.html">Home</a>
+      <a href="news.html" aria-current="page">News</a>
+      <a href="https://abhishek-s-portfolio--abhisheksngh180.replit.app/" target="_blank" rel="noopener noreferrer">My Portfolio ↗</a>
+      <a href="https://www.linkedin.com/in/aabhishek-singh/" target="_blank" rel="noopener noreferrer">My LinkedIn ↗</a>
+    </nav>
+    <header>
+      <div>
+        <h1>Latest News</h1>
+        <p>Funding, product launches, and developments across startups and tech.</p>
+        <p id="updated" role="status">Loading the latest news…</p>
+      </div>
+    </header>
+    <section id="filters" aria-label="Filter news" hidden>
+      <label>Date range
+        <select id="range">
+          <option value="today">Today</option>
+          <option value="7">Last 7 days</option>
+          <option value="30" selected>Last 30 days</option>
+        </select>
+      </label>
+      <label>Topic<select id="topic"><option value="">All topics</option></select></label>
+    </section>
+    <p id="count" aria-live="polite"></p>
+    <section id="news-results" aria-label="News stories"></section>
+    <button id="more" class="button" type="button" hidden>Load more</button>
+  </main>
+</body>
+</html>
