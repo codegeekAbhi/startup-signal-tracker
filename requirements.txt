@@ -1,5 +1,3 @@
-groq==1.0.0
-feedparser==6.0.12
-requests>=2.32,<3
-beautifulsoup4>=4.12,<5
-xlsxwriter>=3.2,<4
+-r requirements-refresh.txt
+streamlit==1.45.1
+pandas==2.2.3
