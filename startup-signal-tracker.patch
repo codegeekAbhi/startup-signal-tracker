@@ -1,0 +1,2748 @@
+diff --git a/.github/workflows/pages.yml b/.github/workflows/pages.yml
+new file mode 100644
+index 0000000..1f64df3
+--- /dev/null
++++ b/.github/workflows/pages.yml
+@@ -0,0 +1,43 @@
++name: Refresh and publish tracker
++on:
++  push:
++    branches: [main]
++  workflow_dispatch:
++  schedule:
++    - cron: '23 14 * * *'
++
++permissions:
++  contents: read
++  pages: write
++  id-token: write
++
++concurrency:
++  group: tracker-pages
++  cancel-in-progress: false
++
++jobs:
++  publish:
++    runs-on: ubuntu-latest
++    timeout-minutes: 15
++    environment:
++      name: github-pages
++      url: ${{ steps.deploy.outputs.page_url }}
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-python@v5
++        with:
++          python-version: '3.11'
++          cache: pip
++          cache-dependency-path: requirements-refresh.txt
++      - run: pip install -r requirements-refresh.txt
++      - run: python refresh.py
++        env:
++          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
++          GROQ_MODEL: ${{ vars.GROQ_MODEL }}
++          PM_JOB_BOARDS: ${{ vars.PM_JOB_BOARDS }}
++      - uses: actions/configure-pages@v5
++      - uses: actions/upload-pages-artifact@v3
++        with:
++          path: site
++      - uses: actions/deploy-pages@v4
++        id: deploy
+diff --git a/.gitignore b/.gitignore
+index 683a188..57a8f9c 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -3,3 +3,7 @@
+ __pycache__/
+ .replit
+ secrets.py
++
++# Generated for each Pages deployment
++site/signals.json
++site/startup-signal-tracker.xlsx
+diff --git a/README.md b/README.md
+index e3779f6..aa3a528 100644
+--- a/README.md
++++ b/README.md
+@@ -1,36 +1,35 @@
+ # Startup Signal Tracker
+ 
+-AI-powered pipeline that monitors RSS feeds for newly funded startups and scores them for PM fit.
+-
+-## Live App
+-Streamlit Link : https://startup-signal-tracker.streamlit.app/
+-
+-Replit Link : https://streamlit-blank--ahmsingh.replit.app/
+-
+-## Stack
+-- CrewAI — multi-agent orchestration
+-- Groq LLaMA 3.3 70B — free LLM inference
+-- Streamlit — web UI
+-- Replit — deployment
+-- Google Sheets — persistent logging
+-
+-## How it works
+-1. Fetches RSS feeds from TechCrunch + VentureBeat
+-2. Extracts company, funding amount, stage, sector
+-3. Scores each startup 1-10 for PM fit
+-4. Recommends: Reach Out Now / Monitor / Skip
+-5. Auto-exports to Google Sheets
+-
+-## Files
+-- `main.py` — Streamlit app (production, deployed on Replit)
+-- `startup_signal_tracker.ipynb` — Colab prototype used for development and testing
+-- `requirements.txt` — Python dependencies
+-
+-## Setup
+-1. Clone the repo
+-2. Add secrets: `GROQ_API_KEY` and `GOOGLE_CREDS`
+-3. Run: `pip install -r requirements.txt`
+-4. Run: `streamlit run main.py`
+-
+-## Notebooks
+-Open `startup_signal_tracker.ipynb` in Google Colab to explore the multi-agent pipeline step by step — RSS ingestion, LLM extraction, and PM fit scoring — before the Streamlit UI layer was added.
++Find recent funding announcements and YC launches, rank startups by PM fit, and review source links, people, and configured job boards. The Python pipeline uses Groq directly.
++
++## Publish on GitHub Pages
++
++1. Open **Settings → Pages** and set **Source** to **GitHub Actions**.
++2. Add a repository Actions secret named `GROQ_API_KEY` under **Settings → Secrets and variables → Actions**.
++3. Merge the changes into `main`, or run **Refresh and publish tracker** from the Actions tab once the workflow is in `main`. The deployment step reports the site URL.
++4. Optional Actions variables:
++   - `GROQ_MODEL` sets a specific model. The refresh otherwise chooses an available text model.
++   - `PM_JOB_BOARDS` maps displayed company names to known public board slugs, for example `{"Example Company":"greenhouse/example","Another Company":"lever/another"}`. The dashboard distinguishes a board with no matches from a board that was not checked.
++
++The workflow runs daily and can also be triggered manually. If a refresh yields no leads or fails before deployment, the previous site remains available. Scheduled workflows on inactive public repositories can be disabled by GitHub after 60 days.
++
++## Streamlit
++
++[Open the Streamlit app](https://startup-signal-tracker.streamlit.app/) for manual runs once the updated branch is deployed there.
++
++## Run locally
++
++Use Python 3.11. Install with `pip install -r requirements.txt`.
++
++- **Streamlit** — Set `GROQ_API_KEY` in `.streamlit/secrets.toml`, then run `streamlit run main.py`. Click **Run Pipeline** and use **Save run to Excel** when you want a copy.
++- **Static dashboard** — Provide `GROQ_API_KEY` in the environment, run `python refresh.py`, then serve the output with `python -m http.server 8000 --directory site`.
++
++Both interfaces download a full run as an Excel workbook on request. The Pages deployment prebuilds that downloadable workbook alongside the JSON snapshot. There is no Google Sheets logging.
++
++## Sources and contacts
++
++The news feeds cover TechCrunch, VentureBeat, Crunchbase News, Sifted and StrictlyVC. Launch YC adds a discovery signal. Dated a16z announcements linked from its portfolio add an investment signal. The Pages refresh reads a bounded subset of recent entries to limit model use.
++
++LinkedIn profile links come from the source material. When a named contact has no attributable URL, the card offers a LinkedIn people search. The published JSON and workbook are public. Revli exports and Dealroom premium data require an account and a permitted integration before they can be included.
++
++Use **Import a private funding export** in Streamlit for Revli or Dealroom. Download a CSV using your provider account and normalize the column names to the headers shown in the uploader. Imports are reviewed in the current Streamlit session, are unscored, and are not used by the public Pages refresh.
+diff --git a/main.py b/main.py
+index c4ceb0b..942fc7c 100644
+--- a/main.py
++++ b/main.py
+@@ -1,16 +1,16 @@
+ import streamlit as st
+-import feedparser
+-import json
+ import time
+-import re
+-import requests
+ import pandas as pd
+ 
+-from datetime import datetime, timedelta, timezone
++from datetime import datetime, timezone
+ from groq import Groq
+ 
+-import gspread
+-from google.oauth2.service_account import Credentials
++from pipeline import (
++    DAYS_WINDOW, RSS_FEEDS, analyze_startup, choose_default_model,
++    fetch_article_content, fetch_rss_entries, make_lead,
++)
++from workbook import build_workbook
++from sources import EXTRA_SOURCES, read_funding_export
+ 
+ 
+ # =============================================================================
+@@ -77,89 +77,6 @@ st.markdown(
+ # CONFIG
+ # =============================================================================
+ 
+-DAYS_WINDOW = 7
+-
+-
+-RSS_FEEDS = [
+-    (
+-        "TechCrunch Venture",
+-        "https://techcrunch.com/category/venture/feed/",
+-    ),
+-    (
+-        "TechCrunch Startups",
+-        "https://techcrunch.com/startups/feed/",
+-    ),
+-    (
+-        "VentureBeat",
+-        "https://venturebeat.com/feed/",
+-    ),
+-    (
+-        "Crunchbase News",
+-        "https://news.crunchbase.com/feed/",
+-    ),
+-    (
+-        "Sifted",
+-        "https://sifted.eu/feed/",
+-    ),
+-    (
+-        "StrictlyVC",
+-        "https://strictlyvc.com/feed/",
+-    ),
+-]
+-
+-
+-STRONG_KEYWORDS = [
+-    "funding",
+-    "raises",
+-    "raised",
+-    "raise",
+-    "seed",
+-    "pre-seed",
+-    "series a",
+-    "series b",
+-    "series c",
+-    "series d",
+-    "venture",
+-    "investment",
+-    "backed",
+-    "million",
+-    "billion",
+-    "round",
+-    "valuation",
+-    "fund",
+-    "led by",
+-]
+-
+-
+-WEAK_KEYWORDS = [
+-    "startup",
+-    "founded",
+-    "launch",
+-    "growth",
+-    "expansion",
+-    "ai",
+-    "saas",
+-    "fintech",
+-    "healthtech",
+-    "b2b",
+-    "platform",
+-    "software",
+-]
+-
+-
+-BLOCKLIST = [
+-    "career advice",
+-    "podcast",
+-    "webinar",
+-    "obituary",
+-    "tutorial",
+-    "how to",
+-    "layoff",
+-    "bankruptcy",
+-    "shutdown",
+-]
+-
+-
+ # =============================================================================
+ # GROQ
+ # =============================================================================
+@@ -222,832 +139,6 @@ def fetch_available_model_ids():
+         return [], str(e)
+ 
+ 
+-def is_likely_text_model(model_id):
+-    """
+-    Tries to exclude obviously unsuitable speech,
+-    moderation, embedding, and TTS models.
+-    """
+-
+-    model_lower = model_id.lower()
+-
+-    excluded_terms = [
+-        "whisper",
+-        "speech",
+-        "tts",
+-        "embedding",
+-        "moderation",
+-        "guard",
+-    ]
+-
+-    return not any(
+-        term in model_lower
+-        for term in excluded_terms
+-    )
+-
+-
+-def choose_default_model(model_ids):
+-    """
+-    Pick a preferred model only if Groq says
+-    it is actually available to this key.
+-    """
+-
+-    if not model_ids:
+-        return None
+-
+-    preferred_models = [
+-        "llama-3.1-8b-instant",
+-        "openai/gpt-oss-20b",
+-        "openai/gpt-oss-120b",
+-        "moonshotai/kimi-k2-instruct",
+-        "meta-llama/llama-4-scout-17b-16e-instruct",
+-        "meta-llama/llama-4-maverick-17b-128e-instruct",
+-    ]
+-
+-    for preferred in preferred_models:
+-
+-        if preferred in model_ids:
+-            return preferred
+-
+-    text_models = [
+-        model_id
+-        for model_id in model_ids
+-        if is_likely_text_model(
+-            model_id
+-        )
+-    ]
+-
+-    if text_models:
+-        return text_models[0]
+-
+-    return model_ids[0]
+-
+-
+-# =============================================================================
+-# ARTICLE FETCHING
+-# =============================================================================
+-
+-def fetch_article_content(url):
+-    """
+-    Optional deep article fetch through Jina Reader.
+-    """
+-
+-    if not url:
+-        return ""
+-
+-    try:
+-
+-        jina_url = (
+-            f"https://r.jina.ai/{url}"
+-        )
+-
+-        response = requests.get(
+-            jina_url,
+-            headers={
+-                "Accept": "text/plain",
+-                "User-Agent":
+-                    "StartupSignalTracker/1.0",
+-            },
+-            timeout=15,
+-        )
+-
+-        if response.status_code == 200:
+-
+-            return response.text[:4000]
+-
+-    except Exception:
+-        pass
+-
+-    return ""
+-
+-
+-# =============================================================================
+-# RSS
+-# =============================================================================
+-
+-def get_entry_date(entry):
+-
+-    published = (
+-        entry.get("published_parsed")
+-        or entry.get("updated_parsed")
+-    )
+-
+-    if not published:
+-        return None
+-
+-    try:
+-
+-        return datetime(
+-            *published[:6],
+-            tzinfo=timezone.utc,
+-        )
+-
+-    except Exception:
+-
+-        return None
+-
+-
+-def fetch_rss_entries():
+-
+-    cutoff = (
+-        datetime.now(timezone.utc)
+-        - timedelta(days=DAYS_WINDOW)
+-    )
+-
+-    results = []
+-
+-    seen_links = set()
+-    seen_titles = set()
+-
+-    for source_name, feed_url in RSS_FEEDS:
+-
+-        try:
+-
+-            feed = feedparser.parse(
+-                feed_url
+-            )
+-
+-            for entry in feed.entries:
+-
+-                title = (
+-                    entry
+-                    .get("title", "")
+-                    .strip()
+-                )
+-
+-                link = (
+-                    entry
+-                    .get("link", "")
+-                    .strip()
+-                )
+-
+-                summary = (
+-                    entry
+-                    .get("summary", "")
+-                    or ""
+-                )
+-
+-                if not title:
+-                    continue
+-
+-                title_lower = (
+-                    title.lower()
+-                )
+-
+-                if title_lower in seen_titles:
+-                    continue
+-
+-                if (
+-                    link
+-                    and link in seen_links
+-                ):
+-                    continue
+-
+-                if any(
+-                    blocked
+-                    in title_lower
+-                    for blocked
+-                    in BLOCKLIST
+-                ):
+-                    continue
+-
+-                article_date = (
+-                    get_entry_date(entry)
+-                )
+-
+-                if (
+-                    article_date
+-                    and article_date < cutoff
+-                ):
+-                    continue
+-
+-                searchable_text = (
+-                    title_lower
+-                    + " "
+-                    + summary.lower()
+-                )
+-
+-                strong_hit = any(
+-                    keyword
+-                    in searchable_text
+-                    for keyword
+-                    in STRONG_KEYWORDS
+-                )
+-
+-                weak_hits = sum(
+-                    1
+-                    for keyword
+-                    in WEAK_KEYWORDS
+-                    if keyword
+-                    in searchable_text
+-                )
+-
+-                if (
+-                    not strong_hit
+-                    and weak_hits < 2
+-                ):
+-                    continue
+-
+-                seen_titles.add(
+-                    title_lower
+-                )
+-
+-                if link:
+-                    seen_links.add(
+-                        link
+-                    )
+-
+-                results.append(
+-                    {
+-                        "title": title,
+-                        "summary":
+-                            summary[:1200],
+-                        "link": link,
+-                        "source":
+-                            source_name,
+-                        "published":
+-                            article_date,
+-                    }
+-                )
+-
+-        except Exception as e:
+-
+-            print(
+-                f"RSS error for "
+-                f"{source_name}: {e}"
+-            )
+-
+-    results.sort(
+-        key=lambda item:
+-            item["published"]
+-            or datetime(
+-                2000,
+-                1,
+-                1,
+-                tzinfo=timezone.utc,
+-            ),
+-        reverse=True,
+-    )
+-
+-    return results
+-
+-
+-# =============================================================================
+-# JSON PARSER
+-# =============================================================================
+-
+-def parse_json_response(raw_text):
+-    """
+-    Handles:
+-    - pure JSON
+-    - ```json ... ```
+-    - extra text surrounding JSON
+-    """
+-
+-    if not raw_text:
+-
+-        raise ValueError(
+-            "Model returned an empty response."
+-        )
+-
+-    text = raw_text.strip()
+-
+-    text = re.sub(
+-        r"^```json\s*",
+-        "",
+-        text,
+-        flags=re.IGNORECASE,
+-    )
+-
+-    text = re.sub(
+-        r"^```\s*",
+-        "",
+-        text,
+-    )
+-
+-    text = re.sub(
+-        r"\s*```$",
+-        "",
+-        text,
+-    )
+-
+-    text = text.strip()
+-
+-    # First attempt
+-    try:
+-
+-        return json.loads(
+-            text
+-        )
+-
+-    except json.JSONDecodeError:
+-        pass
+-
+-    # Find first JSON object
+-    first_brace = text.find("{")
+-    last_brace = text.rfind("}")
+-
+-    if (
+-        first_brace == -1
+-        or last_brace == -1
+-        or last_brace <= first_brace
+-    ):
+-
+-        raise ValueError(
+-            "Could not find a JSON object "
+-            "in the model response."
+-        )
+-
+-    possible_json = text[
+-        first_brace:
+-        last_brace + 1
+-    ]
+-
+-    return json.loads(
+-        possible_json
+-    )
+-
+-
+-# =============================================================================
+-# STARTUP ANALYSIS
+-# =============================================================================
+-
+-def analyze_startup(
+-    client,
+-    model_id,
+-    entry,
+-    article_content="",
+-):
+-
+-    article_text = f"""
+-SOURCE:
+-{entry.get("source", "Unknown")}
+-
+-HEADLINE:
+-{entry.get("title", "")}
+-
+-RSS SUMMARY:
+-{entry.get("summary", "")}
+-"""
+-
+-    if article_content:
+-
+-        article_text += f"""
+-
+-ARTICLE CONTENT:
+-{article_content}
+-"""
+-
+-    prompt = f"""
+-You are analyzing recent startup funding news.
+-
+-Your job has two parts:
+-
+-1. Determine whether this article describes a startup or
+-technology company that recently raised or is actively
+-raising investment.
+-
+-2. If it does, evaluate whether the company is a useful
+-job-search target for the following Product Manager.
+-
+-CANDIDATE BACKGROUND:
+-
+-- Around 8 years across product, engineering and consulting
+-- Product management
+-- Enterprise technology
+-- Data platforms
+-- AI products
+-- Generative AI
+-- Technical product management
+-- SaaS
+-- B2B
+-- Business transformation
+-- MBA
+-- Interested in growing technology companies
+-
+-FIT SCORE:
+-
+-9-10:
+-Excellent fit. Strong overlap with AI, enterprise software,
+-data, SaaS, fintech, healthcare technology, infrastructure,
+-workflow software, supply chain technology or B2B products.
+-
+-7-8:
+-Strong potential company for Product Manager outreach.
+-
+-5-6:
+-Possible opportunity but moderate relevance.
+-
+-3-4:
+-Weak relevance.
+-
+-1-2:
+-Poor target.
+-
+-ACTION RULES:
+-
+-8-10 = reach out now
+-5-7 = monitor
+-1-4 = skip
+-
+-IMPORTANT:
+-
+-- A venture capital firm raising a new VC fund is NOT a startup
+-  funding event.
+-- An investor announcing a fund is NOT a startup funding event.
+-- A weekly funding roundup describing many companies should
+-  normally be marked false because it is not one specific
+-  startup.
+-- An article only discussing an industry trend is NOT a
+-  specific startup funding event.
+-- An acquisition without a financing round is NOT automatically
+-  a funding event.
+-- Do not invent facts.
+-- If information is unavailable, use "Unknown".
+-- fit_score must be an integer from 1 through 10.
+-- Return ONLY valid JSON.
+-- Do not include markdown.
+-- Do not include explanation outside the JSON.
+-
+-RETURN THIS EXACT STRUCTURE:
+-
+-{{
+-  "is_funding_event": true,
+-  "company": "Company Name",
+-  "amount": "$25M",
+-  "stage": "Series A",
+-  "sector": "Enterprise AI",
+-  "key_people": "Founder or CEO",
+-  "hq": "San Francisco, US",
+-  "fit_score": 9,
+-  "action": "reach out now",
+-  "reason": "Short explanation of why this startup fits the candidate."
+-}}
+-
+-ARTICLE:
+-
+-{article_text}
+-"""
+-
+-    try:
+-
+-        response = (
+-            client
+-            .chat
+-            .completions
+-            .create(
+-                model=model_id,
+-                messages=[
+-                    {
+-                        "role":
+-                            "system",
+-                        "content":
+-                            (
+-                                "You are a startup "
+-                                "funding data analyst. "
+-                                "Return valid JSON only."
+-                            ),
+-                    },
+-                    {
+-                        "role":
+-                            "user",
+-                        "content":
+-                            prompt,
+-                    },
+-                ],
+-                temperature=0.1,
+-                max_tokens=600,
+-            )
+-        )
+-
+-        raw_text = (
+-            response
+-            .choices[0]
+-            .message
+-            .content
+-        )
+-
+-        result = parse_json_response(
+-            raw_text
+-        )
+-
+-        if not isinstance(
+-            result,
+-            dict,
+-        ):
+-
+-            raise ValueError(
+-                "Model output was JSON but "
+-                "not a JSON object."
+-            )
+-
+-        # ---------------------------------------------------------
+-        # Defaults
+-        # ---------------------------------------------------------
+-
+-        result.setdefault(
+-            "is_funding_event",
+-            False,
+-        )
+-
+-        result.setdefault(
+-            "company",
+-            "Unknown",
+-        )
+-
+-        result.setdefault(
+-            "amount",
+-            "Unknown",
+-        )
+-
+-        result.setdefault(
+-            "stage",
+-            "Unknown",
+-        )
+-
+-        result.setdefault(
+-            "sector",
+-            "Unknown",
+-        )
+-
+-        result.setdefault(
+-            "key_people",
+-            "Unknown",
+-        )
+-
+-        result.setdefault(
+-            "hq",
+-            "Unknown",
+-        )
+-
+-        result.setdefault(
+-            "fit_score",
+-            5,
+-        )
+-
+-        result.setdefault(
+-            "action",
+-            "monitor",
+-        )
+-
+-        result.setdefault(
+-            "reason",
+-            "",
+-        )
+-
+-        # ---------------------------------------------------------
+-        # Normalize funding flag
+-        # ---------------------------------------------------------
+-
+-        funding_value = (
+-            result.get(
+-                "is_funding_event",
+-                False,
+-            )
+-        )
+-
+-        if isinstance(
+-            funding_value,
+-            str,
+-        ):
+-
+-            funding_value = (
+-                funding_value
+-                .strip()
+-                .lower()
+-                in [
+-                    "true",
+-                    "yes",
+-                    "1",
+-                ]
+-            )
+-
+-        result[
+-            "is_funding_event"
+-        ] = bool(
+-            funding_value
+-        )
+-
+-        # ---------------------------------------------------------
+-        # Normalize company
+-        # ---------------------------------------------------------
+-
+-        company = str(
+-            result.get(
+-                "company",
+-                "Unknown",
+-            )
+-        ).strip()
+-
+-        if not company:
+-
+-            company = "Unknown"
+-
+-        result[
+-            "company"
+-        ] = company
+-
+-        # ---------------------------------------------------------
+-        # Normalize score
+-        # ---------------------------------------------------------
+-
+-        try:
+-
+-            score = int(
+-                result.get(
+-                    "fit_score",
+-                    5,
+-                )
+-            )
+-
+-        except Exception:
+-
+-            score = 5
+-
+-        score = max(
+-            1,
+-            min(
+-                10,
+-                score,
+-            ),
+-        )
+-
+-        result[
+-            "fit_score"
+-        ] = score
+-
+-        # ---------------------------------------------------------
+-        # Force consistent action
+-        # ---------------------------------------------------------
+-
+-        if score >= 8:
+-
+-            result[
+-                "action"
+-            ] = "reach out now"
+-
+-        elif score >= 5:
+-
+-            result[
+-                "action"
+-            ] = "monitor"
+-
+-        else:
+-
+-            result[
+-                "action"
+-            ] = "skip"
+-
+-        return result, None
+-
+-    except Exception as e:
+-
+-        return None, str(e)
+-
+-
+-# =============================================================================
+-# GOOGLE SHEETS
+-# =============================================================================
+-
+-def export_to_sheets(df):
+-
+-    try:
+-
+-        if "GOOGLE_CREDS" not in st.secrets:
+-
+-            st.warning(
+-                "GOOGLE_CREDS is missing "
+-                "from Streamlit secrets."
+-            )
+-
+-            return False
+-
+-        creds_value = (
+-            st.secrets[
+-                "GOOGLE_CREDS"
+-            ]
+-        )
+-
+-        if isinstance(
+-            creds_value,
+-            str,
+-        ):
+-
+-            creds_dict = json.loads(
+-                creds_value
+-            )
+-
+-        else:
+-
+-            creds_dict = dict(
+-                creds_value
+-            )
+-
+-        scopes = [
+-            (
+-                "https://www.googleapis.com/"
+-                "auth/spreadsheets"
+-            ),
+-            (
+-                "https://www.googleapis.com/"
+-                "auth/drive"
+-            ),
+-        ]
+-
+-        credentials = (
+-            Credentials
+-            .from_service_account_info(
+-                creds_dict,
+-                scopes=scopes,
+-            )
+-        )
+-
+-        client = gspread.authorize(
+-            credentials
+-        )
+-
+-        spreadsheet = client.open(
+-            "Startup Signal Tracker"
+-        )
+-
+-        worksheet = (
+-            spreadsheet.sheet1
+-        )
+-
+-        timestamp = (
+-            datetime
+-            .now(timezone.utc)
+-            .strftime(
+-                "%Y-%m-%d %H:%M UTC"
+-            )
+-        )
+-
+-        for _, row in df.iterrows():
+-
+-            worksheet.append_row(
+-                [
+-                    timestamp,
+-                    row.get(
+-                        "company",
+-                        "",
+-                    ),
+-                    row.get(
+-                        "amount",
+-                        "",
+-                    ),
+-                    row.get(
+-                        "stage",
+-                        "",
+-                    ),
+-                    row.get(
+-                        "sector",
+-                        "",
+-                    ),
+-                    row.get(
+-                        "hq",
+-                        "",
+-                    ),
+-                    row.get(
+-                        "fit_score",
+-                        "",
+-                    ),
+-                    row.get(
+-                        "action",
+-                        "",
+-                    ),
+-                    row.get(
+-                        "reason",
+-                        "",
+-                    ),
+-                    row.get(
+-                        "key_people",
+-                        "",
+-                    ),
+-                    row.get(
+-                        "source",
+-                        "",
+-                    ),
+-                    row.get(
+-                        "link",
+-                        "",
+-                    ),
+-                ]
+-            )
+-
+-        return True
+-
+-    except Exception as e:
+-
+-        st.error(
+-            f"Google Sheets export failed: {e}"
+-        )
+-
+-        return False
+-
+-
+-# =============================================================================
+-# PIPELINE
+-# =============================================================================
+-
+ def run_pipeline(
+     model_id,
+     use_jina=False,
+@@ -1168,7 +259,7 @@ def run_pipeline(
+                     }
+                 )
+ 
+-            elif not analysis.get(
++            elif entry.get("signal_type") != "YC launch" and not analysis.get(
+                 "is_funding_event",
+                 False,
+             ):
+@@ -1196,78 +287,7 @@ def run_pipeline(
+ 
+                     success_count += 1
+ 
+-                    results.append(
+-                        {
+-                            "company":
+-                                company,
+-
+-                            "amount":
+-                                analysis.get(
+-                                    "amount",
+-                                    "Unknown",
+-                                ),
+-
+-                            "stage":
+-                                analysis.get(
+-                                    "stage",
+-                                    "Unknown",
+-                                ),
+-
+-                            "sector":
+-                                analysis.get(
+-                                    "sector",
+-                                    "Unknown",
+-                                ),
+-
+-                            "hq":
+-                                analysis.get(
+-                                    "hq",
+-                                    "Unknown",
+-                                ),
+-
+-                            "key_people":
+-                                analysis.get(
+-                                    "key_people",
+-                                    "Unknown",
+-                                ),
+-
+-                            "fit_score":
+-                                analysis.get(
+-                                    "fit_score",
+-                                    5,
+-                                ),
+-
+-                            "action":
+-                                analysis.get(
+-                                    "action",
+-                                    "monitor",
+-                                ),
+-
+-                            "reason":
+-                                analysis.get(
+-                                    "reason",
+-                                    "",
+-                                ),
+-
+-                            "source":
+-                                entry.get(
+-                                    "source",
+-                                    "",
+-                                ),
+-
+-                            "link":
+-                                entry.get(
+-                                    "link",
+-                                    "",
+-                                ),
+-
+-                            "title":
+-                                entry.get(
+-                                    "title",
+-                                    "",
+-                                ),
+-                        }
+-                    )
++                    results.append(make_lead(analysis, entry, article_content))
+ 
+             progress_bar.progress(
+                 (
+@@ -1391,114 +411,23 @@ def run_pipeline(
+ # RESULT CARD
+ # =============================================================================
+ 
+-def render_startup_card(
+-    result
+-):
+-
+-    company = result.get(
+-        "company",
+-        "Unknown",
+-    )
+-
+-    score = result.get(
+-        "fit_score",
+-        5,
+-    )
+-
+-    action = result.get(
+-        "action",
+-        "monitor",
+-    )
+-
+-    amount = result.get(
+-        "amount",
+-        "Unknown",
+-    )
+-
+-    stage = result.get(
+-        "stage",
+-        "Unknown",
+-    )
+-
+-    sector = result.get(
+-        "sector",
+-        "Unknown",
+-    )
+-
+-    hq = result.get(
+-        "hq",
+-        "Unknown",
+-    )
+-
+-    key_people = result.get(
+-        "key_people",
+-        "Unknown",
+-    )
+-
+-    source = result.get(
+-        "source",
+-        "Unknown",
+-    )
+-
+-    reason = result.get(
+-        "reason",
+-        "",
+-    )
+-
+-    link = result.get(
+-        "link",
+-        "",
+-    )
+-
+-    st.markdown(
+-        f"""
+-        <div class="startup-card">
+-
+-            <div class="startup-title">
+-                {company}
+-            </div>
+-
+-            <div class="startup-meta">
+-                <span class="score">
+-                    Fit: {score}/10
+-                </span>
+-                &nbsp; | &nbsp;
+-                {action.upper()}
+-            </div>
+-
+-            <div class="startup-meta">
+-                💰 {amount}
+-                &nbsp; | &nbsp;
+-                📊 {stage}
+-                &nbsp; | &nbsp;
+-                🏭 {sector}
+-            </div>
+-
+-            <div class="startup-meta">
+-                📍 {hq}
+-                &nbsp; | &nbsp;
+-                👤 {key_people}
+-            </div>
+-
+-            <div class="startup-meta">
+-                📰 {source}
+-            </div>
+-
+-            <p>
+-                {reason}
+-            </p>
+-
+-            <a
+-                href="{link}"
+-                target="_blank"
+-            >
+-                Open article
+-            </a>
+-
+-        </div>
+-        """,
+-        unsafe_allow_html=True,
+-    )
++def render_startup_card(result):
++    with st.container(border=True):
++        st.subheader(result["company"])
++        score = f'{result["fit_score"]}/10' if result["fit_score"] is not None else "Unscored"
++        st.caption(
++            f'{score} · {result["action"]} · '
++            f'{result["amount"]} · {result["stage"]} · {result["sector"]}'
++        )
++        st.write(result["reason"])
++        for person in result["people"]:
++            st.write(f'{person["name"]} · {person["role"]}')
++            st.link_button(
++                "LinkedIn profile" if person["linkedin"] else "Search LinkedIn",
++                person["linkedin"] or person["search_url"],
++            )
++        if result["link"]:
++            st.link_button(result["source"], result["link"])
+ 
+ 
+ # =============================================================================
+@@ -1671,7 +600,7 @@ with st.sidebar:
+                 name
+                 for name, _
+                 in RSS_FEEDS
+-            ],
++            ] + list(EXTRA_SOURCES) + ["Revli", "Dealroom"],
+             default=[],
+         )
+     )
+@@ -1686,8 +615,8 @@ st.title(
+ )
+ 
+ st.write(
+-    f"Live funding signals from "
+-    f"{len(RSS_FEEDS)} sources, "
++    f"Funding and launch signals from "
++    f"{len(RSS_FEEDS) + len(EXTRA_SOURCES)} sources, "
+     f"last {DAYS_WINDOW} days only."
+ )
+ 
+@@ -1736,14 +665,6 @@ with col1:
+     )
+ 
+ 
+-with col2:
+-
+-    sheets_btn = st.button(
+-        "📊 Export to Sheets",
+-        use_container_width=True,
+-    )
+-
+-
+ with col3:
+ 
+     models_btn = st.button(
+@@ -1831,6 +752,26 @@ if run_btn:
+         ] = selected_model
+ 
+ 
++with st.expander("Import a private funding export"):
++    provider = st.selectbox("Provider", ["Revli", "Dealroom"])
++    upload = st.file_uploader("CSV export", type="csv")
++    st.caption(
++        "Columns: company, amount, stage, sector, hq, date, source_url, "
++        "company_url, contact_name, contact_title, linkedin_url. "
++        "Only company is required."
++    )
++    if st.button("Review imported leads", disabled=upload is None):
++        try:
++            imported = read_funding_export(upload.getvalue(), provider, make_lead)
++            if not imported:
++                raise ValueError("The CSV has no company rows.")
++            st.session_state["results"] = imported
++            st.session_state["run_time"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
++            st.session_state["last_model"] = ""
++        except (UnicodeError, ValueError) as error:
++            st.error(str(error))
++
++
+ # =============================================================================
+ # SESSION RESULTS
+ # =============================================================================
+@@ -1861,30 +802,15 @@ last_model = (
+ # EXPORT
+ # =============================================================================
+ 
+-if sheets_btn:
+-
+-    if not results:
+-
+-        st.warning(
+-            "Run the pipeline before "
+-            "exporting."
+-        )
+-
+-    else:
+-
+-        dataframe = pd.DataFrame(
+-            results
++if results:
++    with col2:
++        st.download_button(
++            "Save run to Excel",
++            data=build_workbook(results, run_time),
++            file_name="startup-signal-tracker.xlsx",
++            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+         )
+ 
+-        if export_to_sheets(
+-            dataframe
+-        ):
+-
+-            st.success(
+-                "Exported to "
+-                "Google Sheets."
+-            )
+-
+ 
+ # =============================================================================
+ # DISPLAY RESULTS
+diff --git a/pipeline.py b/pipeline.py
+new file mode 100644
+index 0000000..6631f5e
+--- /dev/null
++++ b/pipeline.py
+@@ -0,0 +1,834 @@
++import json
++import re
++from datetime import datetime, timedelta, timezone
++
++import feedparser
++import requests
++
++from sources import discovery_entries
++
++DAYS_WINDOW = 7
++
++
++RSS_FEEDS = [
++    (
++        "TechCrunch Venture",
++        "https://techcrunch.com/category/venture/feed/",
++    ),
++    (
++        "TechCrunch Startups",
++        "https://techcrunch.com/startups/feed/",
++    ),
++    (
++        "VentureBeat",
++        "https://venturebeat.com/feed/",
++    ),
++    (
++        "Crunchbase News",
++        "https://news.crunchbase.com/feed/",
++    ),
++    (
++        "Sifted",
++        "https://sifted.eu/feed/",
++    ),
++    (
++        "StrictlyVC",
++        "https://strictlyvc.com/feed/",
++    ),
++]
++
++
++STRONG_KEYWORDS = [
++    "funding",
++    "raises",
++    "raised",
++    "raise",
++    "seed",
++    "pre-seed",
++    "series a",
++    "series b",
++    "series c",
++    "series d",
++    "venture",
++    "investment",
++    "backed",
++    "million",
++    "billion",
++    "round",
++    "valuation",
++    "fund",
++    "led by",
++]
++
++
++WEAK_KEYWORDS = [
++    "startup",
++    "founded",
++    "launch",
++    "growth",
++    "expansion",
++    "ai",
++    "saas",
++    "fintech",
++    "healthtech",
++    "b2b",
++    "platform",
++    "software",
++]
++
++
++BLOCKLIST = [
++    "career advice",
++    "podcast",
++    "webinar",
++    "obituary",
++    "tutorial",
++    "how to",
++    "layoff",
++    "bankruptcy",
++    "shutdown",
++]
++
++
++def is_likely_text_model(model_id):
++    """
++    Tries to exclude obviously unsuitable speech,
++    moderation, embedding, and TTS models.
++    """
++
++    model_lower = model_id.lower()
++
++    excluded_terms = [
++        "whisper",
++        "speech",
++        "tts",
++        "embedding",
++        "moderation",
++        "guard",
++    ]
++
++    return not any(
++        term in model_lower
++        for term in excluded_terms
++    )
++
++
++def choose_default_model(model_ids):
++    """
++    Pick a preferred model only if Groq says
++    it is actually available to this key.
++    """
++
++    if not model_ids:
++        return None
++
++    preferred_models = [
++        "llama-3.1-8b-instant",
++        "openai/gpt-oss-20b",
++        "openai/gpt-oss-120b",
++        "moonshotai/kimi-k2-instruct",
++        "meta-llama/llama-4-scout-17b-16e-instruct",
++        "meta-llama/llama-4-maverick-17b-128e-instruct",
++    ]
++
++    for preferred in preferred_models:
++
++        if preferred in model_ids:
++            return preferred
++
++    text_models = [
++        model_id
++        for model_id in model_ids
++        if is_likely_text_model(
++            model_id
++        )
++    ]
++
++    if text_models:
++        return text_models[0]
++
++    return model_ids[0]
++
++
++# =============================================================================
++# ARTICLE FETCHING
++# =============================================================================
++
++def fetch_article_content(url):
++    """
++    Optional deep article fetch through Jina Reader.
++    """
++
++    if not url:
++        return ""
++
++    try:
++
++        jina_url = (
++            f"https://r.jina.ai/{url}"
++        )
++
++        response = requests.get(
++            jina_url,
++            headers={
++                "Accept": "text/plain",
++                "User-Agent":
++                    "StartupSignalTracker/1.0",
++            },
++            timeout=15,
++        )
++
++        if response.status_code == 200:
++
++            return response.text[:4000]
++
++    except Exception:
++        pass
++
++    return ""
++
++
++# =============================================================================
++# RSS
++# =============================================================================
++
++def get_entry_date(entry):
++
++    published = (
++        entry.get("published_parsed")
++        or entry.get("updated_parsed")
++    )
++
++    if not published:
++        return None
++
++    try:
++
++        return datetime(
++            *published[:6],
++            tzinfo=timezone.utc,
++        )
++
++    except Exception:
++
++        return None
++
++
++def fetch_rss_entries(include_discovery=True):
++
++    cutoff = (
++        datetime.now(timezone.utc)
++        - timedelta(days=DAYS_WINDOW)
++    )
++
++    results = []
++
++    seen_links = set()
++    seen_titles = set()
++
++    for source_name, feed_url in RSS_FEEDS:
++
++        try:
++
++            response = requests.get(feed_url, timeout=20)
++            response.raise_for_status()
++            feed = feedparser.parse(response.content)
++
++            for entry in feed.entries:
++
++                title = (
++                    entry
++                    .get("title", "")
++                    .strip()
++                )
++
++                link = (
++                    entry
++                    .get("link", "")
++                    .strip()
++                )
++
++                summary = (
++                    entry
++                    .get("summary", "")
++                    or ""
++                )
++
++                if not title:
++                    continue
++
++                title_lower = (
++                    title.lower()
++                )
++
++                if title_lower in seen_titles:
++                    continue
++
++                if (
++                    link
++                    and link in seen_links
++                ):
++                    continue
++
++                if any(
++                    blocked
++                    in title_lower
++                    for blocked
++                    in BLOCKLIST
++                ):
++                    continue
++
++                article_date = (
++                    get_entry_date(entry)
++                )
++
++                if (
++                    article_date
++                    and article_date < cutoff
++                ):
++                    continue
++
++                searchable_text = (
++                    title_lower
++                    + " "
++                    + summary.lower()
++                )
++
++                strong_hit = any(
++                    keyword
++                    in searchable_text
++                    for keyword
++                    in STRONG_KEYWORDS
++                )
++
++                weak_hits = sum(
++                    1
++                    for keyword
++                    in WEAK_KEYWORDS
++                    if keyword
++                    in searchable_text
++                )
++
++                if (
++                    not strong_hit
++                    and weak_hits < 2
++                ):
++                    continue
++
++                seen_titles.add(
++                    title_lower
++                )
++
++                if link:
++                    seen_links.add(
++                        link
++                    )
++
++                results.append(
++                    {
++                        "title": title,
++                        "summary":
++                            summary[:1200],
++                        "link": link,
++                        "source":
++                            source_name,
++                        "published":
++                            article_date,
++                    }
++                )
++
++        except Exception as e:
++
++            print(
++                f"RSS error for "
++                f"{source_name}: {e}"
++            )
++
++    if include_discovery:
++        results.extend(discovery_entries(DAYS_WINDOW))
++
++    results.sort(
++        key=lambda item:
++            item["published"]
++            or datetime(
++                2000,
++                1,
++                1,
++                tzinfo=timezone.utc,
++            ),
++        reverse=True,
++    )
++
++    return results
++
++
++# =============================================================================
++# JSON PARSER
++# =============================================================================
++
++def parse_json_response(raw_text):
++    """
++    Handles:
++    - pure JSON
++    - ```json ... ```
++    - extra text surrounding JSON
++    """
++
++    if not raw_text:
++
++        raise ValueError(
++            "Model returned an empty response."
++        )
++
++    text = raw_text.strip()
++
++    text = re.sub(
++        r"^```json\s*",
++        "",
++        text,
++        flags=re.IGNORECASE,
++    )
++
++    text = re.sub(
++        r"^```\s*",
++        "",
++        text,
++    )
++
++    text = re.sub(
++        r"\s*```$",
++        "",
++        text,
++    )
++
++    text = text.strip()
++
++    # First attempt
++    try:
++
++        return json.loads(
++            text
++        )
++
++    except json.JSONDecodeError:
++        pass
++
++    # Find first JSON object
++    first_brace = text.find("{")
++    last_brace = text.rfind("}")
++
++    if (
++        first_brace == -1
++        or last_brace == -1
++        or last_brace <= first_brace
++    ):
++
++        raise ValueError(
++            "Could not find a JSON object "
++            "in the model response."
++        )
++
++    possible_json = text[
++        first_brace:
++        last_brace + 1
++    ]
++
++    return json.loads(
++        possible_json
++    )
++
++
++# =============================================================================
++# STARTUP ANALYSIS
++# =============================================================================
++
++def analyze_startup(
++    client,
++    model_id,
++    entry,
++    article_content="",
++):
++
++    article_text = f"""
++SOURCE:
++{entry.get("source", "Unknown")}
++
++HEADLINE:
++{entry.get("title", "")}
++
++RSS SUMMARY:
++{entry.get("summary", "")}
++"""
++
++    article_content = article_content or entry.get("article_content", "")
++    if article_content:
++
++        article_text += f"""
++
++ARTICLE CONTENT:
++{article_content}
++"""
++
++    discovery_rule = ""
++    if entry.get("signal_type") == "YC launch":
++        discovery_rule = (
++            f'This is a YC launch for {entry["company"]}. Use the named company. '
++            "Score it as a discovery lead even if no funding is mentioned. "
++            "Set funding fields to Unknown unless explicitly documented."
++        )
++
++    prompt = f"""
++{discovery_rule}
++You are analyzing recent startup funding news.
++
++Your job has two parts:
++
++1. Determine whether this article describes a startup or
++technology company that recently raised or is actively
++raising investment.
++
++2. If it does, evaluate whether the company is a useful
++job-search target for the following Product Manager.
++
++CANDIDATE BACKGROUND:
++
++- Around 8 years across product, engineering and consulting
++- Product management
++- Enterprise technology
++- Data platforms
++- AI products
++- Generative AI
++- Technical product management
++- SaaS
++- B2B
++- Business transformation
++- MBA
++- Interested in growing technology companies
++
++FIT SCORE:
++
++9-10:
++Excellent fit. Strong overlap with AI, enterprise software,
++data, SaaS, fintech, healthcare technology, infrastructure,
++workflow software, supply chain technology or B2B products.
++
++7-8:
++Strong potential company for Product Manager outreach.
++
++5-6:
++Possible opportunity but moderate relevance.
++
++3-4:
++Weak relevance.
++
++1-2:
++Poor target.
++
++ACTION RULES:
++
++8-10 = reach out now
++5-7 = monitor
++1-4 = skip
++
++IMPORTANT:
++
++- A venture capital firm raising a new VC fund is NOT a startup
++  funding event.
++- An investor announcing a fund is NOT a startup funding event.
++- A weekly funding roundup describing many companies should
++  normally be marked false because it is not one specific
++  startup.
++- An article only discussing an industry trend is NOT a
++  specific startup funding event.
++- An acquisition without a financing round is NOT automatically
++  a funding event.
++- Do not invent facts. Only include people explicitly named in the supplied material.
++- Copy LinkedIn profile URLs only if present in the supplied material. Never infer a URL.
++- If information is unavailable, use "Unknown".
++- fit_score must be an integer from 1 through 10.
++- Return ONLY valid JSON.
++- Do not include markdown.
++- Do not include explanation outside the JSON.
++
++RETURN THIS EXACT STRUCTURE:
++
++{{
++  "is_funding_event": true,
++  "company": "Company Name",
++  "amount": "$25M",
++  "stage": "Series A",
++  "sector": "Enterprise AI",
++  "key_people": [{{"name": "Full name", "role": "Founder", "linkedin": ""}}],
++  "hq": "San Francisco, US",
++  "fit_score": 9,
++  "action": "reach out now",
++  "reason": "Short explanation of why this startup fits the candidate."
++}}
++
++ARTICLE:
++
++{article_text}
++"""
++
++    try:
++
++        response = (
++            client
++            .chat
++            .completions
++            .create(
++                model=model_id,
++                messages=[
++                    {
++                        "role":
++                            "system",
++                        "content":
++                            (
++                                "You are a startup "
++                                "funding data analyst. "
++                                "Return valid JSON only."
++                            ),
++                    },
++                    {
++                        "role":
++                            "user",
++                        "content":
++                            prompt,
++                    },
++                ],
++                temperature=0.1,
++                max_tokens=600,
++            )
++        )
++
++        raw_text = (
++            response
++            .choices[0]
++            .message
++            .content
++        )
++
++        result = parse_json_response(
++            raw_text
++        )
++
++        if not isinstance(
++            result,
++            dict,
++        ):
++
++            raise ValueError(
++                "Model output was JSON but "
++                "not a JSON object."
++            )
++
++        # ---------------------------------------------------------
++        # Defaults
++        # ---------------------------------------------------------
++
++        result.setdefault(
++            "is_funding_event",
++            False,
++        )
++
++        result.setdefault(
++            "company",
++            "Unknown",
++        )
++
++        result.setdefault(
++            "amount",
++            "Unknown",
++        )
++
++        result.setdefault(
++            "stage",
++            "Unknown",
++        )
++
++        result.setdefault(
++            "sector",
++            "Unknown",
++        )
++
++        result.setdefault(
++            "key_people",
++            "Unknown",
++        )
++
++        result.setdefault(
++            "hq",
++            "Unknown",
++        )
++
++        result.setdefault(
++            "fit_score",
++            5,
++        )
++
++        result.setdefault(
++            "action",
++            "monitor",
++        )
++
++        result.setdefault(
++            "reason",
++            "",
++        )
++
++        # ---------------------------------------------------------
++        # Normalize funding flag
++        # ---------------------------------------------------------
++
++        funding_value = (
++            result.get(
++                "is_funding_event",
++                False,
++            )
++        )
++
++        if isinstance(
++            funding_value,
++            str,
++        ):
++
++            funding_value = (
++                funding_value
++                .strip()
++                .lower()
++                in [
++                    "true",
++                    "yes",
++                    "1",
++                ]
++            )
++
++        result[
++            "is_funding_event"
++        ] = bool(
++            funding_value
++        )
++
++        # ---------------------------------------------------------
++        # Normalize company
++        # ---------------------------------------------------------
++
++        company = str(
++            entry.get("company") or result.get(
++                "company",
++                "Unknown",
++            )
++        ).strip()
++
++        if not company:
++
++            company = "Unknown"
++
++        result[
++            "company"
++        ] = company
++
++        # ---------------------------------------------------------
++        # Normalize score
++        # ---------------------------------------------------------
++
++        try:
++
++            score = int(
++                result.get(
++                    "fit_score",
++                    5,
++                )
++            )
++
++        except Exception:
++
++            score = 5
++
++        score = max(
++            1,
++            min(
++                10,
++                score,
++            ),
++        )
++
++        result[
++            "fit_score"
++        ] = score
++
++        # ---------------------------------------------------------
++        # Force consistent action
++        # ---------------------------------------------------------
++
++        if score >= 8:
++
++            result[
++                "action"
++            ] = "reach out now"
++
++        elif score >= 5:
++
++            result[
++                "action"
++            ] = "monitor"
++
++        else:
++
++            result[
++                "action"
++            ] = "skip"
++
++        return result, None
++
++    except Exception as e:
++
++        return None, str(e)
++
++
++def make_lead(analysis, entry, article_content=""):
++    from urllib.parse import quote_plus, urlsplit
++
++    def safe_web_url(value):
++        try:
++            url = urlsplit(value)
++            return value if url.scheme == "https" and url.hostname and not url.username else ""
++        except (TypeError, ValueError):
++            return ""
++
++    lead = {field: str(analysis.get(field) or "Unknown") for field in (
++        "company", "amount", "stage", "sector", "hq", "reason", "action"
++    )}
++    lead["fit_score"] = analysis.get("fit_score", 5)
++    lead["source"] = entry["source"]
++    lead["link"] = safe_web_url(entry["link"])
++    lead["title"] = entry["title"]
++    lead["published"] = entry["published"].isoformat() if entry["published"] else ""
++    lead["signal_type"] = entry.get("signal_type", "Funding coverage")
++    lead["company_url"] = safe_web_url(entry.get("company_url", ""))
++    material = " ".join((entry["title"], entry["summary"], article_content, entry.get("article_content", "")))
++    people = analysis.get("key_people")
++    lead["people"] = []
++    if isinstance(people, list):
++        for person in people[:3]:
++            if not isinstance(person, dict):
++                continue
++            name = str(person.get("name") or "").strip()
++            if not name or name.casefold() not in material.casefold():
++                continue
++            linkedin = safe_web_url(str(person.get("linkedin") or ""))
++            if not re.fullmatch(r"https://(?:[\w-]+\.)?linkedin\.com/in/[\w%.-]+/?", linkedin) or linkedin not in material:
++                linkedin = ""
++            lead["people"].append({
++                "name": name,
++                "role": str(person.get("role") or "Role unavailable"),
++                "linkedin": linkedin,
++                "search_url": "https://www.linkedin.com/search/results/people/?keywords="
++                + quote_plus(name + " " + lead["company"]),
++            })
++    if lead["signal_type"] == "YC launch":
++        lead.update(amount="Unknown", stage="Unknown")
++        if lead["action"] == "reach out now":
++            lead["action"] = "monitor"
++    lead["key_people"] = ", ".join(person["name"] for person in lead["people"])
++    return lead
+diff --git a/refresh.py b/refresh.py
+new file mode 100644
+index 0000000..254c629
+--- /dev/null
++++ b/refresh.py
+@@ -0,0 +1,74 @@
++import json
++import os
++import time
++import unicodedata
++from datetime import datetime, timezone
++from pathlib import Path
++
++from groq import Groq
++
++from pipeline import analyze_startup, choose_default_model, fetch_rss_entries, make_lead
++from sources import check_pm_jobs
++from workbook import build_workbook
++
++
++def company_key(name):
++    return "".join(c for c in unicodedata.normalize("NFKC", name).casefold() if c.isalnum())
++
++
++def refresh():
++    client = Groq(timeout=30, max_retries=1)
++    model = os.getenv("GROQ_MODEL") or choose_default_model([m.id for m in client.models.list().data])
++    if not model:
++        raise SystemExit("No Groq model is available")
++
++    entries = fetch_rss_entries()
++    # Reserve room for each discovery source before filling from news.
++    discovery = [entry for entry in entries if "signal_type" in entry]
++    news = [entry for entry in entries if "signal_type" not in entry]
++    leads = {}
++    for entry in discovery + news[:30]:
++        analysis, error = analyze_startup(client, model, entry)
++        if error:
++            print(f'Analysis failed for {entry["source"]}')
++        elif analysis.get("is_funding_event") or entry.get("signal_type") == "YC launch":
++            lead = make_lead(analysis, entry)
++            if lead["company"] == "Unknown":
++                continue
++            key = company_key(lead["company"])
++            if not key:
++                continue
++            if key not in leads:
++                leads[key] = lead
++                lead["signals"] = []
++            company = leads[key]
++            company["signals"].append({k: lead[k] for k in ("title", "source", "link", "published", "signal_type")})
++            if company["signal_type"] == "YC launch" and lead["signal_type"] != "YC launch":
++                lead["signals"] = company["signals"]
++                lead["people"] = lead["people"] or company["people"]
++                lead["key_people"] = lead["key_people"] or company["key_people"]
++                lead["company_url"] = lead["company_url"] or company["company_url"]
++                leads[key] = lead
++        time.sleep(0.4)
++    if not leads:
++        raise SystemExit("No leads collected. The previous Pages deployment will remain available.")
++
++    boards = json.loads(os.getenv("PM_JOB_BOARDS") or "{}")
++    updated = datetime.now(timezone.utc).isoformat(timespec="seconds")
++    for company in leads.values():
++        board = boards.get(company["company"])
++        if board:
++            try:
++                company["jobs"] = check_pm_jobs(board)
++                company["jobs_checked"] = updated
++            except Exception as error:
++                print(f'Job board unavailable ({type(error).__name__})')
++
++    results = sorted(leads.values(), key=lambda item: item["fit_score"], reverse=True)
++    site = Path(__file__).parent / "site"
++    (site / "signals.json").write_text(json.dumps({"updated": updated, "leads": results}), encoding="utf-8")
++    (site / "startup-signal-tracker.xlsx").write_bytes(build_workbook(results, updated))
++
++
++if __name__ == "__main__":
++    refresh()
+diff --git a/requirements-refresh.txt b/requirements-refresh.txt
+new file mode 100644
+index 0000000..5da1f5d
+--- /dev/null
++++ b/requirements-refresh.txt
+@@ -0,0 +1,5 @@
++groq==1.0.0
++feedparser==6.0.12
++requests>=2.32,<3
++beautifulsoup4>=4.12,<5
++xlsxwriter>=3.2,<4
+diff --git a/requirements.txt b/requirements.txt
+index 312c808..1f483c1 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -1,9 +1,3 @@
++-r requirements-refresh.txt
+ streamlit==1.45.1
+-crewai==1.14.5
+-crewai-tools==1.14.5
+-groq==1.2.0
+-feedparser==6.0.12
+-gspread==6.2.1
+-google-auth==2.53.0
+ pandas==2.2.3
+-litellm==1.85.0
+diff --git a/site/dashboard.js b/site/dashboard.js
+new file mode 100644
+index 0000000..d828cb5
+--- /dev/null
++++ b/site/dashboard.js
+@@ -0,0 +1,107 @@
++const select = (id) => document.getElementById(id);
++const filters = ["search", "stage", "signal", "openings"].map(select);
++
++function element(tag, label, className) {
++  const node = document.createElement(tag);
++  node.textContent = label;
++  if (className) node.className = className;
++  return node;
++}
++
++function link(label, href) {
++  const node = element("a", label);
++  try {
++    const url = new URL(href);
++    if (url.protocol === "https:") {
++      node.href = url.href;
++      node.target = "_blank";
++      node.rel = "noopener noreferrer";
++      return node;
++    }
++  } catch {
++    // Some sources do not provide a usable link.
++  }
++  return element("span", label);
++}
++
++function date(value) {
++  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(value));
++}
++
++function card(lead) {
++  const node = element("article", "");
++  const heading = element("h2", "");
++  heading.append(link(lead.company, lead.company_url));
++  node.append(
++    heading,
++    element("p", `PM fit ${lead.fit_score}/10 · ${lead.action}`, "score"),
++    element("p", [lead.stage, lead.amount, lead.sector, lead.hq].filter(x => x !== "Unknown").join(" · "), "meta"),
++    ...(lead.reason === "Unknown" ? [] : [element("p", lead.reason)]),
++    element("h3", "Why now"),
++  );
++  const signals = element("ul", "");
++  for (const signal of lead.signals) {
++    const item = element("li", "");
++    item.append(link(signal.title, signal.link), element("span",
++      ` · ${signal.source}${signal.published ? " · " + date(signal.published) : ""}`, "meta"));
++    signals.append(item);
++  }
++  node.append(signals, element("h3", "PM openings"));
++  if (lead.jobs_checked) {
++    const jobs = element("ul", "");
++    for (const job of lead.jobs) {
++      const item = element("li", "");
++      item.append(link(job.title, job.url));
++      jobs.append(item);
++    }
++    if (lead.jobs.length) node.append(jobs);
++    node.append(element("p", lead.jobs.length
++      ? `Checked ${date(lead.jobs_checked)}`
++      : `No matching roles on the checked board · ${date(lead.jobs_checked)}`, "meta"));
++  } else {
++    node.append(element("p", "Job board not checked", "meta"));
++  }
++  node.append(element("h3", "Key people"));
++  if (!lead.people.length) node.append(element("p", "No contacts found in the source material", "meta"));
++  for (const person of lead.people) {
++    const row = element("p", `${person.name} · ${person.role} · `);
++    row.append(link(person.linkedin ? "LinkedIn profile" : "Search LinkedIn", person.linkedin || person.search_url));
++    node.append(row);
++  }
++  return node;
++}
++
++function setOptions(id, values) {
++  for (const value of Array.from(new Set(values)).sort()) {
++    select(id).append(new Option(value, value));
++  }
++}
++
++try {
++  const response = await fetch("signals.json", { cache: "no-cache" });
++  if (!response.ok) throw new Error("Snapshot unavailable");
++  const { updated, leads } = await response.json();
++  select("updated").textContent = `Last updated ${new Date(updated).toLocaleString()}`;
++  setOptions("stage", leads.map(lead => lead.stage));
++  setOptions("signal", leads.flatMap(lead => lead.signals.map(signal => signal.signal_type)));
++  select("filters").hidden = false;
++  select("export").hidden = false;
++  function render() {
++    const [search, stage, signal, openings] = filters;
++    const query = search.value.trim().toLowerCase();
++    const visible = leads.filter(lead =>
++      (!stage.value || lead.stage === stage.value) &&
++      (!signal.value || lead.signals.some(item => item.signal_type === signal.value)) &&
++      (!openings.checked || lead.jobs?.length) &&
++      [lead.company, lead.sector, lead.key_people].join(" ").toLowerCase().includes(query)
++    );
++    select("count").textContent = visible.length
++      ? `Showing ${visible.length} of ${leads.length} startups`
++      : "No startups match these filters.";
++    select("results").replaceChildren(...visible.map(card));
++  }
++  filters.forEach(filter => filter.addEventListener("input", render));
++  render();
++} catch {
++  select("updated").textContent = "The latest run is unavailable. Try refreshing the page.";
++}
+diff --git a/site/index.html b/site/index.html
+new file mode 100644
+index 0000000..826faee
+--- /dev/null
++++ b/site/index.html
+@@ -0,0 +1,30 @@
++<!doctype html>
++<html lang="en">
++<head>
++  <meta charset="utf-8">
++  <meta name="viewport" content="width=device-width, initial-scale=1">
++  <title>Startup Signal Tracker</title>
++  <link rel="stylesheet" href="style.css">
++  <script type="module" src="dashboard.js"></script>
++</head>
++<body>
++  <main>
++    <header>
++      <div>
++        <h1>Startup Signal Tracker</h1>
++        <p>Find funded startups, PM openings, and people to contact.</p>
++        <p id="updated" role="status">Loading the latest run…</p>
++      </div>
++      <a id="export" class="button" href="startup-signal-tracker.xlsx" download hidden>Save run to Excel</a>
++    </header>
++    <section id="filters" aria-label="Filter startups" hidden>
++      <label>Search<input id="search" type="search" placeholder="Company, sector, or person"></label>
++      <label>Stage<select id="stage"><option value="">All stages</option></select></label>
++      <label>Signal<select id="signal"><option value="">All signals</option></select></label>
++      <label class="check"><input id="openings" type="checkbox">Has a live PM role</label>
++    </section>
++    <p id="count" aria-live="polite"></p>
++    <section id="results" aria-label="Startups"></section>
++  </main>
++</body>
++</html>
+diff --git a/site/style.css b/site/style.css
+new file mode 100644
+index 0000000..b86a4d3
+--- /dev/null
++++ b/site/style.css
+@@ -0,0 +1,21 @@
++:root { color-scheme: light; font: 16px/1.5 system-ui, sans-serif; color: #172f38; background: #f0f5f3; }
++* { box-sizing: border-box; }
++[hidden] { display: none !important; }
++main { max-width: 1120px; margin: auto; padding: clamp(20px, 5vw, 64px); }
++header { display: flex; gap: 20px; flex-wrap: wrap; justify-content: space-between; align-items: center; padding-bottom: 24px; border-bottom: 1px solid #b7cbc5; }
++h1 { font-size: clamp(2rem, 6vw, 4rem); margin: 0; letter-spacing: -.06em; line-height: 1.06; }
++p { margin: .65rem 0; }
++a { color: #086654; text-underline-offset: .2em; }
++a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #147b68; outline-offset: 3px; }
++.button { border-radius: 8px; padding: .7rem 1rem; color: white; background: #164e43; text-decoration: none; }
++#updated, #count, .meta { color: #435d62; }
++#filters { display: flex; align-items: end; flex-wrap: wrap; gap: 12px 18px; padding: 20px 0 6px; }
++label { display: grid; gap: 4px; font-weight: 600; }
++input, select { background: white; border: 1px solid #809b94; color: inherit; border-radius: 6px; padding: .52rem; font: inherit; }
++.check { display: flex; align-items: center; min-height: 42px; }
++#results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 325px), 1fr)); gap: 16px; }
++article { min-width: 0; overflow-wrap: anywhere; background: white; border: 1px solid #cfddd8; border-radius: 12px; padding: 20px; }
++h2 { margin: 0; line-height: 1.15; }
++h3 { font-size: 1rem; margin: 1.2rem 0 .25rem; }
++article ul { padding-left: 1.25rem; margin: .3rem 0; }
++.score { display: inline-block; color: #104c3e; background: #d9f0e7; font-weight: 650; border-radius: 5px; padding: .1rem .45rem; }
+diff --git a/sources.py b/sources.py
+new file mode 100644
+index 0000000..a2ab041
+--- /dev/null
++++ b/sources.py
+@@ -0,0 +1,151 @@
++import csv
++import json
++from io import StringIO
++
++from datetime import datetime, timedelta, timezone
++from urllib.parse import urlsplit
++
++import requests
++from bs4 import BeautifulSoup
++
++
++def recent_date(value, cutoff):
++    try:
++        date = datetime.fromisoformat(value.replace("Z", "+00:00"))
++        if date.tzinfo and cutoff <= date <= datetime.now(timezone.utc):
++            return date
++    except (AttributeError, ValueError):
++        pass
++    return None
++
++
++def yc_launches(cutoff):
++    response = requests.get("https://www.ycombinator.com/launches",
++                            headers={"Accept": "application/json"}, timeout=20)
++    response.raise_for_status()
++    entries = []
++    for item in response.json()["hits"]:
++        date = recent_date(item["created_at"], cutoff)
++        company = item.get("company") or {}
++        if date and company.get("name"):
++            entries.append({
++                "source": "Y Combinator", "title": item["title"], "summary": item.get("tagline") or "",
++                "link": item["search_path"], "published": date, "signal_type": "YC launch",
++                "company": company["name"], "company_url": company.get("url") or "",
++            })
++    return entries
++
++
++def a16z_investments(cutoff):
++    response = requests.get("https://a16z.com/portfolio/", timeout=20)
++    response.raise_for_status()
++    portfolio = BeautifulSoup(response.content, "html.parser")
++    links = dict.fromkeys(
++        link["href"] for link in portfolio.select('a[href^="https://a16z.com/announcement/investing-in-"]')
++    )
++    entries = []
++    for link in list(links)[:20]:
++        try:
++            page = requests.get(link, timeout=15)
++            page.raise_for_status()
++        except requests.RequestException:
++            continue
++        article = BeautifulSoup(page.content, "html.parser")
++        published = article.select_one('meta[property="article:published_time"]')
++        if published:
++            date = recent_date(published.get("content"), cutoff)
++        else:
++            date = None
++            for script in article.select('script[type="application/ld+json"]'):
++                try:
++                    data = json.loads(script.get_text())
++                except ValueError:
++                    continue
++                for node in data.get("@graph", [data]) if isinstance(data, dict) else []:
++                    date = recent_date(node.get("datePublished"), cutoff)
++                    if date:
++                        break
++                if date:
++                    break
++        title = article.select_one('meta[property="og:title"]')
++        summary = article.select_one('meta[property="og:description"]')
++        if date and title:
++            body = article.select_one("article") or article
++            profile_links = [link["href"] for link in body.select('a[href*="linkedin.com/in/"]')]
++            article_content = body.get_text(" ", strip=True)[:7500]
++            entries.append({
++                "source": "a16z", "title": title["content"].split(" | ")[0],
++                "summary": summary["content"] if summary else "",
++                "link": link, "published": date, "signal_type": "Investment announcement",
++                "article_content": article_content + " " + " ".join(profile_links[:5]),
++            })
++    return entries
++
++
++EXTRA_SOURCES = {"Y Combinator": yc_launches, "a16z": a16z_investments}
++
++
++def discovery_entries(days):
++    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
++    for name, fetch in EXTRA_SOURCES.items():
++        try:
++            yield from sorted(fetch(cutoff), key=lambda entry: entry["published"], reverse=True)[:6]
++        except (requests.RequestException, ValueError, KeyError, TypeError) as error:
++            print(f"{name} unavailable ({type(error).__name__})")
++
++
++def check_pm_jobs(board):
++    provider, slug = board.split("/", 1)
++    if provider == "greenhouse":
++        url = f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs"
++    elif provider == "lever":
++        url = f"https://api.lever.co/v0/postings/{slug}?mode=json"
++    else:
++        raise ValueError("Unsupported job board")
++    if not slug.isascii() or not slug.replace("-", "").replace("_", "").isalnum():
++        raise ValueError("Invalid job board slug")
++    response = requests.get(url, timeout=12)
++    response.raise_for_status()
++    data = response.json()
++    jobs = data["jobs"] if provider == "greenhouse" else data
++    results = []
++    for job in jobs:
++        title = job.get("title") or job.get("text") or ""
++        url = job.get("absolute_url") or job.get("hostedUrl") or ""
++        lower = title.lower()
++        if any(term in lower for term in ("product manager", "head of product", "director of product", "vp of product")):
++            if urlsplit(url).scheme == "https":
++                results.append({"title": title, "url": url})
++    return results[:5]
++
++
++def read_funding_export(content, provider, make_lead):
++    """Normalize a private CSV with at least a company header."""
++    reader = csv.DictReader(StringIO(content.decode("utf-8-sig")))
++    if "company" not in (reader.fieldnames or []):
++        raise ValueError("Rename the company name column to company before importing.")
++    leads = []
++    for row in reader:
++        company = (row.get("company") or "").strip()
++        if not company:
++            continue
++        contact = {
++            "name": row.get("contact_name") or "",
++            "role": row.get("contact_title") or "",
++            "linkedin": row.get("linkedin_url") or "",
++        }
++        analysis = {
++            field: row.get(field) for field in ("amount", "stage", "sector", "hq")
++        }
++        analysis.update(company=company, fit_score=None, action="monitor",
++                        reason="Imported for review", key_people=[contact])
++        entry = {
++            "title": company, "summary": contact["name"] + " " + contact["linkedin"],
++            "source": provider, "link": row.get("source_url") or "",
++            "company_url": row.get("company_url") or "", "published": None,
++            "signal_type": "Imported funding",
++        }
++        lead = make_lead(analysis, entry)
++        lead["published"] = row.get("date") or ""
++        leads.append(lead)
++    return leads
+diff --git a/workbook.py b/workbook.py
+new file mode 100644
+index 0000000..0c216ad
+--- /dev/null
++++ b/workbook.py
+@@ -0,0 +1,56 @@
++from io import BytesIO
++
++import xlsxwriter
++
++
++def build_workbook(leads, updated):
++    buffer = BytesIO()
++    fields = {
++        "company": "Company", "fit_score": "PM fit", "action": "Action",
++        "signal_type": "Signal", "published": "Source date", "amount": "Amount",
++        "stage": "Stage", "sector": "Sector", "hq": "HQ", "reason": "Fit rationale",
++        "source": "Source", "link": "Source URL", "company_url": "Company URL",
++        "key_people": "Key people",
++    }
++    with xlsxwriter.Workbook(buffer, {
++        "in_memory": True, "strings_to_formulas": False, "strings_to_urls": False,
++    }) as book:
++        header = book.add_format({"bold": True, "bg_color": "#163340", "font_color": "#FFFFFF"})
++        signals = book.add_worksheet("Signals")
++        signals.write_row(0, 0, list(fields.values()) + ["Run timestamp"], header)
++        signals.freeze_panes(1, 1)
++        signals.set_column(0, len(fields), 20)
++        signals.set_column(9, 9, 42)
++        people = book.add_worksheet("People")
++        people.write_row(0, 0, ["Company", "Name", "Title", "LinkedIn profile", "LinkedIn search"], header)
++        people.freeze_panes(1, 1)
++        people.set_column(0, 2, 25)
++        people.set_column(3, 4, 50)
++        sources = book.add_worksheet("Source links")
++        sources.write_row(0, 0, ["Company", "Signal", "Source", "Title", "Published", "URL"], header)
++        sources.set_column(0, 5, 25)
++        sources.set_column(3, 3, 45)
++        sources.set_column(5, 5, 50)
++        jobs = book.add_worksheet("PM openings")
++        jobs.write_row(0, 0, ["Company", "Title", "Posting URL", "Last checked"], header)
++        jobs.set_column(0, 3, 30)
++        jobs.set_column(2, 2, 50)
++        contact_row = source_row = job_row = 1
++        for row, lead in enumerate(leads, 1):
++            signals.write_row(row, 0, [lead.get(field, "") for field in fields] + [updated])
++            for person in lead["people"]:
++                people.write_row(contact_row, 0, [
++                    lead["company"], person["name"], person["role"],
++                    person["linkedin"], person["search_url"],
++                ])
++                contact_row += 1
++            for signal in lead.get("signals", [lead]):
++                sources.write_row(source_row, 0, [lead["company"]] + [
++                    signal.get(key, "") for key in ("signal_type", "source", "title", "published", "link")
++                ])
++                source_row += 1
++            for job in lead.get("jobs", []):
++                jobs.write_row(job_row, 0, [lead["company"], job["title"], job["url"], lead["jobs_checked"]])
++                job_row += 1
++        signals.autofilter(0, 0, len(leads), len(fields))
++    return buffer.getvalue()
