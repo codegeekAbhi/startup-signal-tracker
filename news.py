@@ -80,7 +80,7 @@ def fetch_feed(feed):
         return []
 
 
-def backfill_techcrunch(cutoff):
+def fetch_techcrunch_posts(cutoff):
     stories = []
     for page in range(1, 11):
         try:
@@ -146,13 +146,20 @@ def refresh_news():
     old_stories = previous.get("stories", [])
     try:
         previous_update = datetime.fromisoformat(previous.get("updated", ""))
-        backfill = not old_stories or now - previous_update > timedelta(days=2)
+        full_backfill = (
+            not previous.get("techcrunch_thumbnails")
+            or not old_stories
+            or now - previous_update > timedelta(days=2)
+        )
     except (TypeError, ValueError):
-        backfill = True
+        full_backfill = True
     with ThreadPoolExecutor(max_workers=5) as executor:
         current = [story for feed in executor.map(fetch_feed, NEWS_FEEDS) for story in feed]
-    if backfill:
-        current.extend(backfill_techcrunch(cutoff))
+    # The RSS feed often has headlines without artwork. Query the publisher's
+    # archive on every refresh so new articles get their featured images.
+    image_cutoff = cutoff if full_backfill else now - timedelta(days=3)
+    techcrunch_posts = fetch_techcrunch_posts(image_cutoff)
+    current.extend(techcrunch_posts)
     stories = merge_stories([*current, *old_stories], cutoff, now)
     if not stories:
         raise SystemExit("No articles found in the news feeds or archive.")
@@ -169,7 +176,16 @@ def refresh_news():
         if story["url"] in companies_by_article:
             story["company"] = companies_by_article[story["url"]]
     updated = now.isoformat(timespec="seconds") if any(current) else previous["updated"]
-    (SITE / "news.json").write_text(json.dumps({"updated": updated, "stories": stories}), encoding="utf-8")
+    payload = {
+        "updated": updated,
+        "stories": stories,
+        "techcrunch_thumbnails": bool(
+            previous.get("techcrunch_thumbnails") or any(
+                story and story["image"] for story in techcrunch_posts
+            )
+        ),
+    }
+    (SITE / "news.json").write_text(json.dumps(payload), encoding="utf-8")
     print(f"News snapshot contains {len(stories)} articles from the last 30 days.")
 
 
