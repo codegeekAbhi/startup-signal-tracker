@@ -6,8 +6,9 @@
   <title>Startup Signal Tracker</title>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="dashboard.js"></script>
+  <script type="module" src="refresh-controls.js"></script>
 </head>
-<body>
+<body data-snapshot="signals.json">
   <main>
     <nav class="top-nav" aria-label="Main navigation">
       <a href="index.html" aria-current="page">Home</a>
@@ -18,11 +19,15 @@
     <header>
       <div>
         <h1>Startup Signal Tracker</h1>
-        <p>Find funded startups, PM openings, and people to contact.</p>
+        <p>Recent funding and launch signals from the last 30 days.</p>
         <p id="updated" role="status">Loading the latest run…</p>
       </div>
-      <a id="export" class="button" href="startup-signal-tracker.xlsx" download hidden>Save run to Excel</a>
+      <div class="header-actions">
+        <button type="button" class="button refresh-button" id="refresh-content">Refresh content</button>
+        <a id="export" class="button" href="startup-signal-tracker.xlsx" download hidden>Save run to Excel</a>
+      </div>
     </header>
+    <p id="refresh-status" class="meta" role="status" hidden></p>
     <section id="filters" aria-label="Filter startups" hidden>
       <label>Search<input id="search" type="search" placeholder="Company, sector, or person"></label>
       <label>Stage<select id="stage"><option value="">All stages</option></select></label>

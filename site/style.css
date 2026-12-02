@@ -36,3 +36,8 @@ article ul { padding-left: 1.25rem; margin: .3rem 0; }
 #more:focus-visible { outline: 3px solid #147b68; outline-offset: 3px; }
 
 .news-company { display: inline-block; font-size: .875rem; font-weight: 650; }
+
+.header-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.refresh-button { border: 1px solid #164e43; background: transparent; color: #164e43; font: inherit; cursor: pointer; }
+.refresh-button:disabled { opacity: .65; cursor: wait; }
+.refresh-button:focus-visible { outline: 3px solid #147b68; outline-offset: 3px; }

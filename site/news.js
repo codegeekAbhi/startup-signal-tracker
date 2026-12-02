@@ -68,6 +68,7 @@ try {
   const response = await fetch("news.json", { cache: "no-cache" });
   if (!response.ok) throw new Error("News unavailable");
   const { updated, stories } = await response.json();
+  document.body.dataset.snapshotUpdated = updated;
   byId("updated").textContent = `Last refreshed ${dateFormat.format(new Date(updated))}`;
   const items = stories.map(story => ({ ...story, timestamp: Date.parse(story.published) }))
     .filter(story => Number.isFinite(story.timestamp))

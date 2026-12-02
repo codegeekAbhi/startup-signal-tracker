@@ -81,6 +81,7 @@ try {
   const response = await fetch("signals.json", { cache: "no-cache" });
   if (!response.ok) throw new Error("Snapshot unavailable");
   const { updated, leads } = await response.json();
+  document.body.dataset.snapshotUpdated = updated;
   select("updated").textContent = `Last updated ${new Date(updated).toLocaleString()}`;
   setOptions("stage", leads.map(lead => lead.stage));
   setOptions("signal", leads.flatMap(lead => lead.signals.map(signal => signal.signal_type)));
