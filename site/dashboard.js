@@ -121,7 +121,6 @@ try {
   setOptions("stage", leads.map(lead => lead.stage));
   setOptions("signal", leads.flatMap(lead => lead.signals.map(signal => signal.signal_type)));
   select("filters").hidden = false;
-  select("export").hidden = false;
   const company = new URLSearchParams(location.search).get("company");
   if (company) select("search").value = company;
   function render() {
