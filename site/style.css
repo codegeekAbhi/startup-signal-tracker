@@ -54,3 +54,76 @@ article ul { padding-left: 1.25rem; margin: .3rem 0; }
   #filters > label:not(.check) { min-width: 0; }
   #filters input, #filters select { max-width: 100%; }
 }
+
+
+.home-page {
+  min-height: 100vh;
+  background: #183b32 url("landscapes/mountain.jpg") center / cover fixed no-repeat;
+}
+.home-page main { max-width: 1320px; }
+.home-page .top-nav {
+  width: fit-content;
+  max-width: 100%;
+  padding: 7px;
+  border: 1px solid #e4f0e8;
+  border-radius: 18px;
+  background: #f1f8f3;
+}
+.home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr);
+  gap: clamp(18px, 4vw, 52px);
+  min-height: 330px;
+  background: linear-gradient(115deg, #f3f7e9f7 28%, #d5e9dbe8 100%);
+}
+.home-hero h1 { font-size: clamp(2.65rem, 6.2vw, 5.5rem); }
+.home-hero-content > p { max-width: 38ch; }
+.home-hero-content .header-actions { margin-top: 18px; }
+.home-hero-photos {
+  display: grid;
+  grid-template-columns: 1.28fr .72fr;
+  gap: clamp(7px, 1.5vw, 16px);
+  align-items: center;
+}
+.home-hero-photos img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border: 3px solid #f2f7ee;
+  border-radius: 17px;
+  box-shadow: 0 12px 25px #19382f30;
+}
+.home-hero-photos img + img { margin-top: clamp(12px, 5vw, 64px); }
+.home-page #refresh-status {
+  width: fit-content;
+  padding: .35rem .65rem;
+  border-radius: 8px;
+  background: #e3f2e8;
+}
+.startup-panel {
+  margin-top: clamp(20px, 4vw, 40px);
+  padding: clamp(15px, 3.5vw, 36px);
+  border: 1px solid #dbeee3;
+  border-radius: 24px;
+  background: #e7f1e9;
+}
+.startup-panel > h2 { font-size: clamp(1.75rem, 4vw, 2.55rem); letter-spacing: -.045em; }
+.home-page #results article {
+  border-color: #b7d5c5;
+  background: #f5fbf6;
+  box-shadow: 0 6px 18px #164c3820;
+}
+.home-page #results h2 {
+  margin: -20px -20px 12px;
+  padding: 16px 20px;
+  border-radius: 13px 13px 0 0;
+  background: #cce8d9;
+  color: #174c3d;
+}
+.home-page #results article:nth-child(even) h2 { background: #dce9df; }
+@media (max-width: 670px) {
+  .home-page { background-attachment: scroll; background-size: auto 100vh; }
+  .home-hero { grid-template-columns: 1fr; }
+  .home-hero-photos { max-width: 330px; }
+}
