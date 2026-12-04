@@ -1,5 +1,7 @@
 function renderCaseText(markdown, container) {
   const nodes = [];
+  let tile;
+  const append = node => tile ? tile.append(node) : nodes.push(node);
   for (const block of markdown.trim().split(/\n\s*\n/)) {
     for (const part of block.split(/\n(?=#{1,4} )/)) {
       const standaloneLink = part.match(/^\[([^\[\]\n]+)\]\((https:\/\/[^\s()]+)\)$/);
@@ -11,10 +13,18 @@ function renderCaseText(markdown, container) {
         link.target = "_blank";
         link.rel = "noopener noreferrer";
         row.append(link);
-        nodes.push(row);
+        append(row);
         continue;
       }
       const heading = part.match(/^#{1,4} (.+)$/);
+      if (heading) {
+        tile = document.createElement("article");
+        const title = document.createElement("h3");
+        title.textContent = heading[1];
+        tile.append(title);
+        nodes.push(tile);
+        continue;
+      }
       const lines = part.split("\n");
       if (lines.every(line => /^[-*] /.test(line))) {
         const list = document.createElement("ul");
@@ -23,14 +33,15 @@ function renderCaseText(markdown, container) {
           item.textContent = line.slice(2);
           list.append(item);
         }
-        nodes.push(list);
+        append(list);
       } else {
-        const item = document.createElement(heading ? "h3" : "p");
-        item.textContent = heading ? heading[1] : part;
-        nodes.push(item);
+        const item = document.createElement("p");
+        item.textContent = part;
+        append(item);
       }
     }
   }
+  container.classList.add("project-grid");
   container.replaceChildren(...nodes);
 }
 
