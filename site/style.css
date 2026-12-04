@@ -41,3 +41,7 @@ article ul { padding-left: 1.25rem; margin: .3rem 0; }
 .refresh-button { border: 1px solid #164e43; background: transparent; color: #164e43; font: inherit; cursor: pointer; }
 .refresh-button:disabled { opacity: .65; cursor: wait; }
 .refresh-button:focus-visible { outline: 3px solid #147b68; outline-offset: 3px; }
+
+.job-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.job-actions a { text-decoration: none; font-size: .87rem; font-weight: 650; border: 1px solid #b7cbc5; border-radius: 7px; padding: .38rem .6rem; }
+.job-actions a:hover { background: #e3f1eb; }
