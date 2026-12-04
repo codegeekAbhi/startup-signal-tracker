@@ -2,6 +2,18 @@ function renderCaseText(markdown, container) {
   const nodes = [];
   for (const block of markdown.trim().split(/\n\s*\n/)) {
     for (const part of block.split(/\n(?=#{1,4} )/)) {
+      const standaloneLink = part.match(/^\[([^\[\]\n]+)\]\((https:\/\/[^\s()]+)\)$/);
+      if (standaloneLink) {
+        const row = document.createElement("p");
+        const link = document.createElement("a");
+        link.textContent = standaloneLink[1];
+        link.href = standaloneLink[2];
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        row.append(link);
+        nodes.push(row);
+        continue;
+      }
       const heading = part.match(/^#{1,4} (.+)$/);
       const lines = part.split("\n");
       if (lines.every(line => /^[-*] /.test(line))) {
