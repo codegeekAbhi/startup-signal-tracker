@@ -1,0 +1,30 @@
+.about-page { background: radial-gradient(ellipse at 93% 10%, #d8e9e4 0, transparent 35rem), #f6f7f3; }
+.about-main { max-width: 1230px; }
+.about-main .top-nav { border-bottom: 1px solid #c5d9d2; padding-bottom: 14px; }
+.about-hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(225px, .85fr); gap: clamp(28px, 7vw, 100px); align-items: center; padding: clamp(30px, 6vw, 85px) 0 clamp(60px, 10vw, 135px); }
+.about-role, .project-area { color: #146553; font-weight: 650; }
+.about-hero h1 { font-size: clamp(3rem, 8.2vw, 7.4rem); color: #142f32; }
+.about-lead { max-width: 36rem; font-size: clamp(1.14rem, 2.2vw, 1.7rem); color: #3d5658; margin: 1.1rem 0 1.5rem; }
+.about-portrait { margin: 0; }
+.about-portrait img { display: block; width: 100%; height: auto; max-height: 540px; object-fit: cover; border-radius: 26px 26px 90px 26px; box-shadow: 0 18px 45px #1e4d4027; }
+.profile-links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.profile-social { margin-top: 1.25rem; }
+.about-section { padding: clamp(30px, 5vw, 65px) 0; border-top: 1px solid #c5d9d2; scroll-margin-top: 18px; }
+.about-section > h2 { font-size: clamp(2rem, 5vw, 3.7rem); letter-spacing: -.045em; margin-bottom: 24px; }
+.project-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
+.project-grid article { display: grid; align-content: start; gap: .35rem; padding: clamp(16px, 3vw, 30px); }
+.project-grid article.project-featured { grid-column: span 2; background: #19443d; color: #fff; }
+.project-featured .project-area, .project-featured a { color: #b3eed7; }
+.project-grid h3, #case-content h3 { margin: 0; font-size: 1.24rem; }
+.project-grid p { margin: 0 0 .5rem; }
+.case-tools { margin-top: 24px; background: #e5eee9; border-radius: 12px; padding: 16px; }
+.case-tools summary { cursor: pointer; font-weight: 650; }
+#case-content { max-width: 68ch; }
+.about-reveal { animation: about-in .55s ease-out both; }
+@keyframes about-in { from { opacity: .22; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 670px) {
+  .about-hero, .project-grid { grid-template-columns: 1fr; }
+  .project-grid article.project-featured { grid-column: auto; }
+  .about-portrait { max-width: 360px; }
+}
+@media (prefers-reduced-motion: reduce) { .about-reveal { animation: none; } }

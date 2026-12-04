@@ -13,13 +13,13 @@
     <nav class="top-nav" aria-label="Main navigation">
       <a href="index.html" aria-current="page">Home</a>
       <a href="news.html">News</a>
-      <a href="https://www.notion.so/Hi-I-m-Abhishek-Singh-21b6d321e30b804eab8ad37f2783be09" target="_blank" rel="noopener noreferrer">My Portfolio ↗</a>
+      <a href="about.html">About me</a>
       <a href="https://www.linkedin.com/in/aabhishek-singh/" target="_blank" rel="noopener noreferrer">My LinkedIn ↗</a>
     </nav>
     <header>
       <div>
         <h1>Startup Signal Tracker</h1>
-        <p>Recent funding and launch signals from the last 30 days.</p>
+        <p>Explore reported funding and launch signals, PM openings, and people to contact.</p>
         <p id="updated" role="status">Loading the latest run…</p>
       </div>
       <div class="header-actions">
@@ -30,10 +30,20 @@
     <p id="refresh-status" class="meta" role="status" hidden></p>
     <section id="filters" aria-label="Filter startups" hidden>
       <label>Search<input id="search" type="search" placeholder="Company, sector, or person"></label>
+      <label>Date range
+        <select id="date-range">
+          <option value="today">Today</option>
+          <option value="7">Last 7 days</option>
+          <option value="month" selected>Last month</option>
+          <option value="6-months">Last 6 months</option>
+          <option value="year">Last year</option>
+        </select>
+      </label>
       <label>Stage<select id="stage"><option value="">All stages</option></select></label>
       <label>Signal<select id="signal"><option value="">All signals</option></select></label>
       <label class="check"><input id="openings" type="checkbox">Has a live PM role</label>
     </section>
+    <p id="coverage" class="meta" hidden></p>
     <p id="count" aria-live="polite"></p>
     <section id="results" aria-label="Startups"></section>
   </main>

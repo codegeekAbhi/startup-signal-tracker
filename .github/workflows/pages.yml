@@ -36,6 +36,7 @@ jobs:
           GROQ_MODEL: ${{ vars.GROQ_MODEL }}
           PM_JOB_BOARDS: ${{ vars.PM_JOB_BOARDS }}
       - run: python news.py
+      - run: python portfolio.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
