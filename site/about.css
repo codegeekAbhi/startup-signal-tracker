@@ -124,3 +124,13 @@
   .about-hero { padding: 22px; }
   .about-portrait { max-width: min(100%, 370px); }
 }
+
+
+.about-page {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 88% 12%, #ccece1 0%, transparent 38rem),
+    linear-gradient(155deg, #e4f2eb 0%, #d5e9e0 60%, #e6f2eb 100%);
+}
+.about-page .project-grid article { background: #f1f8f3; }
+.about-page .case-tools { background: #e0efe6; }
