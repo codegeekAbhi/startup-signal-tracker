@@ -56,10 +56,6 @@ article ul { padding-left: 1.25rem; margin: .3rem 0; }
 }
 
 
-.home-page {
-  min-height: 100vh;
-  background: #183b32 url("landscapes/mountain.jpg") center / cover fixed no-repeat;
-}
 .home-page main { max-width: 1320px; }
 .home-page .top-nav {
   width: fit-content;
@@ -123,7 +119,64 @@ article ul { padding-left: 1.25rem; margin: .3rem 0; }
 }
 .home-page #results article:nth-child(even) h2 { background: #dce9df; }
 @media (max-width: 670px) {
-  .home-page { background-attachment: scroll; background-size: auto 100vh; }
   .home-hero { grid-template-columns: 1fr; }
   .home-hero-photos { max-width: 330px; }
+}
+
+
+/* Keep the same landscape in view as readers scroll any page. */
+body:is(.home-page, .about-page, [data-snapshot="news.json"]) {
+  min-height: 100vh;
+  margin: 0;
+  isolation: isolate;
+  background: #183b32;
+}
+body:is(.home-page, .about-page, [data-snapshot="news.json"])::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(#183b3226, #183b324d),
+    url("landscapes/mountain.jpg") center / cover no-repeat;
+}
+body:is(.home-page, .about-page, [data-snapshot="news.json"]) .top-nav {
+  width: fit-content;
+  max-width: 100%;
+  padding: 7px;
+  border: 1px solid #e4f0e8;
+  border-radius: 18px;
+  background: #f1f8f3e8;
+}
+.home-page .home-hero,
+body[data-snapshot="news.json"] main > header,
+body.about-page .about-hero {
+  background: linear-gradient(115deg, #f3f7e9ed 20%, #d5e9dbb8 100%);
+}
+.home-page .startup-panel,
+body.about-page .about-section {
+  background: #e7f1e9d6;
+}
+.home-page #results article,
+body.about-page .project-grid article,
+body[data-snapshot="news.json"] .news-tile {
+  background: #f5fbf6eb;
+}
+body.about-page .about-section {
+  margin-bottom: 18px;
+  padding-inline: clamp(16px, 4vw, 44px);
+  border: 1px solid #dceee8;
+  border-radius: 24px;
+}
+body[data-snapshot="news.json"] #filters {
+  margin-top: 16px;
+  padding: 14px 18px;
+  border-radius: 15px;
+  background: #e7f1e9e0;
+}
+body[data-snapshot="news.json"] :is(#count, #refresh-status):not(:empty) {
+  width: fit-content;
+  padding: .32rem .64rem;
+  border-radius: 8px;
+  background: #e7f1e9e8;
 }
