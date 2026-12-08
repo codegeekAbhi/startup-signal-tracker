@@ -201,3 +201,16 @@ body[data-snapshot="news.json"] :is(#count, #refresh-status):not(:empty) {
 .compare-picker label { min-width: 0; flex: 1 1 220px; }
 .compare-picker select { width: 100%; }
 #workspace > article { margin-top: 1rem; }
+
+.market-brief { margin: 1rem 0 1.5rem; }
+.market-brief > h3 { margin-bottom: .3rem; }
+.brief-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; margin-bottom: 1rem; }
+.brief-grid section, .profile-evidence { background: #e8f2eb; border: 1px solid #c5ddd2; padding: 1rem; border-radius: 14px; }
+.brief-grid h4, .profile-evidence h2 { margin: 0 0 .4rem; }
+.brief-grid ul { margin-bottom: 0; }
+#sector-counts { list-style: none; padding: 0; }
+.sector-bar { display: grid; grid-template-columns: minmax(0,1fr) minmax(3rem,1fr) auto; align-items: center; gap: .5rem; margin-bottom: .4rem; }
+.sector-bar meter { width: 100%; accent-color: #176654; }
+.methodology { margin-top: 1rem; scroll-margin-top: 1rem; }
+.methodology dt { font-weight: 700; margin-top: .8rem; }
+.methodology dd { margin: .25rem 0 0; }

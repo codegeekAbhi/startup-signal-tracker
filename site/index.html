@@ -21,7 +21,7 @@
     <header class="home-hero">
       <div class="home-hero-content">
         <h1>Startup Signal Tracker</h1>
-        <p>Explore reported funding and launch signals, PM openings, and people to contact.</p>
+        <p>Find startups worth researching for your next product role. See what changed, which roles were found, and where to verify the details.</p>
         <p id="updated" role="status">Loading the latest run…</p>
         <div class="header-actions">
           <button type="button" class="button refresh-button" id="refresh-content">Refresh content</button>
@@ -34,8 +34,7 @@
     </header>
     <p id="refresh-status" class="meta" role="status" hidden></p>
     <section class="startup-panel" aria-labelledby="startup-results-title">
-      <h2 id="startup-results-title">Startups</h2>
-      <section id="overview" class="overview" aria-label="Startup activity from tracked sources" hidden></section>
+      <h2 id="startup-results-title">Discover startups</h2>
       <section id="filters" aria-label="Filter startups" hidden>
         <label>Search<input id="search" type="search" placeholder="Company, sector, or person"></label>
         <label>Date range
@@ -56,9 +55,37 @@
         <button type="button" class="button" id="load-filters" disabled>Apply saved filters</button>
         <span id="filter-status" role="status"></span>
       </div>
-      <p id="coverage" class="meta" hidden></p>
+      <section id="market-brief" class="market-brief" aria-labelledby="brief-title" hidden>
+        <h3 id="brief-title">Startup activity</h3>
+        <p id="coverage" class="meta"></p>
+        <div id="overview" class="overview" aria-label="Activity counts"></div>
+        <div class="brief-grid">
+          <section aria-labelledby="opportunities-title">
+            <h4 id="opportunities-title">Emerging opportunities</h4>
+            <p class="meta">Up to three startups with a recent signal and a PM role found in the last 24 hours.</p>
+            <ul id="opportunities"></ul>
+          </section>
+          <section aria-labelledby="sector-title">
+            <h4 id="sector-title">Reported funding by sector</h4>
+            <p class="meta">Company counts for up to five sectors in the selected date range.</p>
+            <ul id="sector-counts"></ul>
+          </section>
+        </div>
+        <a href="#methodology">How the tracker scores and checks data</a>
+      </section>
       <p id="count" aria-live="polite"></p>
       <section id="results" aria-label="Startup results"></section>
+    </section>
+    <section class="startup-panel methodology" id="methodology" aria-labelledby="methodology-title">
+      <h2 id="methodology-title">Scoring and data sources</h2>
+      <dl>
+        <dt>PM fit</dt>
+        <dd>An AI estimate from 1 to 10 based on source material and the project’s reference profile, which covers enterprise software, AI, data platforms, SaaS, and B2B product work. The model supplies a short rationale. Scores map to outreach suggestions: 8–10 reach out now, 5–7 monitor, and 1–4 skip.</dd>
+        <dt>Funding and launch coverage</dt>
+        <dd>Counts reflect companies in the tracker’s archive. Funding and launch dates come from the linked coverage. Multiple articles can describe the same event. The archive has partial historical coverage.</dd>
+        <dt>Hiring and freshness</dt>
+        <dd>PM roles come from configured job boards when checked successfully within the past 24 hours. A missing match may reflect limited board coverage. Check the original posting before applying.</dd>
+      </dl>
     </section>
   </main>
 </body>

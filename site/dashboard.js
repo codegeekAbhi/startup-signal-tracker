@@ -208,7 +208,40 @@ function renderOverview(entries) {
     tile.append(element("strong", count), element("span", label));
     return tile;
   }));
-  overview.hidden = false;
+  const funded = entries.filter(([, signals]) => hasFunding(signals));
+  const sectors = new Map();
+  for (const [lead] of funded) {
+    const sector = lead.sector || "Unknown";
+    sectors.set(sector, (sectors.get(sector) ?? 0) + 1);
+  }
+  const sorted = [...sectors].sort(([a, first], [b, second]) => second - first || a.localeCompare(b));
+  const chart = select("sector-counts");
+  chart.replaceChildren(...sorted.slice(0, 5).map(([sector, count]) => {
+    const row = element("li", "", "sector-bar");
+    const bar = element("meter", "");
+    bar.max = sorted[0][1];
+    bar.value = count;
+    bar.setAttribute("aria-hidden", "true");
+    row.append(element("span", sector), bar, element("strong", count));
+    return row;
+  }));
+  if (!sorted.length) chart.append(element("li", "No reported funding in this date range."));
+
+  const opportunities = select("opportunities");
+  const latest = signals => Math.max(...signals.map(signal => Date.parse(signal.published)));
+  const hiring = entries.filter(([lead]) => jobMatches(lead).length)
+    .sort(([, a], [, b]) => latest(b) - latest(a)).slice(0, 3);
+  opportunities.replaceChildren(...hiring.map(([lead, signals]) => {
+    const row = element("li", "");
+    const anchor = element("a", lead.company);
+    anchor.href = profileUrl(lead);
+    const count = jobMatches(lead).length;
+    row.append(anchor, element("span", " · " + count + (count === 1 ? " PM role" : " PM roles") +
+      " · Signal reported " + date(latest(signals)), "meta"));
+    return row;
+  }));
+  if (!hiring.length) opportunities.append(element("li", "No recent PM roles found on the checked boards for these companies."));
+  select("market-brief").hidden = false;
 }
 
 function home(leads) {
@@ -242,7 +275,7 @@ function home(leads) {
     }
     const coverage = select("coverage");
     coverage.hidden = false;
-    coverage.textContent = "Overview counts companies from tracked sources in the selected date range." +
+    coverage.textContent = "Company counts from tracked sources in the selected date range. Hiring counts use job checks from the past 24 hours." +
       (["6-months", "year"].includes(range.value) && Number.isFinite(oldest)
         ? " Oldest recorded signal " + date(oldest) + ". Historical coverage is partial."
         : "");
@@ -283,7 +316,25 @@ function profile(workspace, lead) {
   const intro = element("p", "", "job-actions");
   if (lead.company_url) intro.append(link("Company website ↗", lead.company_url));
   if (intro.childElementCount) workspace.append(intro);
-  workspace.append(card(lead, signals, false));
+  const sources = new Set(signals.map(signal => signal.source?.trim().toLowerCase()).filter(Boolean));
+  const unknowns = [];
+  if (!signals.some(signal => hasFunding([signal]) && signal.amount && signal.amount !== "Unknown")) {
+    unknowns.push("Funding amount unavailable in tracked coverage");
+  }
+  if (!currentCheck(lead)) unknowns.push("No job board check in the last 24 hours");
+  if (!lead.people?.length) unknowns.push("No key people captured from source material");
+  const evidence = element("section", "", "profile-evidence");
+  evidence.append(
+    element("h2", "Evidence and coverage"),
+    element("p", signals.length + " dated signals across " + sources.size + " named sources" +
+      (signals.length ? " · Most recent report " + date(signals[0].published) : ""), "meta"),
+    element("p", "Coverage can include multiple reports of the same event.", "meta"),
+  );
+  if (unknowns.length) evidence.append(element("p", unknowns.join(" · ")));
+  const method = element("a", "How PM fit is calculated");
+  method.href = "index.html#methodology";
+  evidence.append(method);
+  workspace.append(evidence, card(lead, signals, false));
 }
 
 function watchlistView(workspace, leadsByKey) {
