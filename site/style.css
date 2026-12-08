@@ -180,3 +180,24 @@ body[data-snapshot="news.json"] :is(#count, #refresh-status):not(:empty) {
   border-radius: 8px;
   background: #e7f1e9e8;
 }
+
+.overview:not([hidden]), .compare-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.overview { margin: 0 0 1.25rem; }
+.overview article, .compare-grid article, #workspace article {
+  border: 1px solid #c5ddd2;
+  background: #f3f8f2;
+}
+.overview strong { display: block; font-size: 1.65rem; color: #134e40; }
+.tools-row { margin: .8rem 0; }
+.tools-row button { font: inherit; cursor: pointer; border: 1px solid #176654; }
+.tools-row button:disabled { opacity: .65; cursor: default; }
+.evidence { display: flex; flex-wrap: wrap; gap: .4rem; }
+.evidence span { padding: .2rem .55rem; border-radius: 6px; background: #d9eee4; color: #134e40; }
+.compare-picker { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+.compare-picker label { min-width: 0; flex: 1 1 220px; }
+.compare-picker select { width: 100%; }
+#workspace > article { margin-top: 1rem; }

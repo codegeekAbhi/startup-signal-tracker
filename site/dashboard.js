@@ -45,16 +45,18 @@ function fromDate(value, now) {
   return start.getTime();
 }
 
-function card(lead, visibleSignals) {
+function card(lead, visibleSignals, showHeading = true) {
   const node = element("article", "");
   const heading = element("h2", "");
-  heading.append(link(lead.company, lead.company_url));
+  heading.append(element("a", lead.company));
+  heading.firstChild.href = profileUrl(lead);
   const fundingSignal = visibleSignals.find(signal => signal.amount && signal.amount !== "Unknown");
   const timing = visibleSignals.some(signal => signal.link === lead.link);
   const stage = fundingSignal?.stage ?? (timing ? lead.stage : "");
   const amount = fundingSignal?.amount ?? (timing ? lead.amount : "");
   node.append(
-    heading,
+    ...(showHeading ? [heading] : []),
+    evidenceTags(lead, visibleSignals),
     element("p", `PM fit ${lead.fit_score}/10 · ${lead.action}`, "score"),
     element("p", [stage, amount, lead.sector, lead.hq].filter(x => x && x !== "Unknown").join(" · "), "meta"),
     ...(lead.reason === "Unknown" ? [] : [element("p", lead.reason)]),
@@ -68,19 +70,19 @@ function card(lead, visibleSignals) {
     signals.append(item);
   }
   node.append(signals, element("h3", "PM openings"));
-  if (lead.jobs_checked) {
+  if (currentCheck(lead)) {
     const jobs = element("ul", "");
-    for (const job of lead.jobs) {
+    for (const job of jobMatches(lead)) {
       const item = element("li", "");
       item.append(link(job.title, job.url));
       jobs.append(item);
     }
-    if (lead.jobs.length) node.append(jobs);
-    node.append(element("p", lead.jobs.length
+    if (jobMatches(lead).length) node.append(jobs);
+    node.append(element("p", jobMatches(lead).length
       ? `Checked ${date(lead.jobs_checked)}`
       : `No matching roles on the checked board · ${date(lead.jobs_checked)}`, "meta"));
   } else {
-    node.append(element("p", "Job board not checked", "meta"));
+    node.append(element("p", lead.jobs_checked ? "Last job check is older than 24 hours" : "Job board not checked", "meta"));
   }
   const jobActions = element("div", "", "job-actions");
   if (lead.careers_url) {
@@ -97,12 +99,15 @@ function card(lead, visibleSignals) {
   ];
   for (const [label, url] of searches) jobActions.append(link(label, url));
   node.append(jobActions, element("h3", "Key people"));
-  if (!lead.people.length) node.append(element("p", "No contacts found in the source material", "meta"));
-  for (const person of lead.people) {
+  if (!lead.people?.length) node.append(element("p", "No contacts found in the source material", "meta"));
+  for (const person of lead.people ?? []) {
     const row = element("p", `${person.name} · ${person.role} · `);
     row.append(link(person.linkedin ? "LinkedIn profile" : "Search LinkedIn", person.linkedin || person.search_url));
     node.append(row);
   }
+  const actions = element("div", "", "tools-row");
+  actions.append(watchButton(lead));
+  node.append(actions);
   return node;
 }
 
@@ -112,51 +117,292 @@ function setOptions(id, values) {
   }
 }
 
+
+const storagePrefix = "startup-signal-tracker:";
+const queryParams = new URLSearchParams(location.search);
+const companyKey = lead => lead.company.normalize("NFKC").trim().toLowerCase();
+const profileUrl = lead => "workspace.html?" + new URLSearchParams({ company: companyKey(lead) });
+const jobMatches = lead => currentCheck(lead) ? lead.jobs ?? [] : [];
+const hasFunding = signals => signals.some(signal =>
+  ["Funding coverage", "Imported funding", "Investment announcement"].includes(signal.signal_type) ||
+  (signal.amount && signal.amount !== "Unknown"));
+const hasLaunch = signals => signals.some(signal => signal.signal_type === "YC launch");
+const signalKeys = lead => lead.signals.map(signal =>
+  signal.link || JSON.stringify([signal.source, signal.title, signal.published]));
+
+function currentCheck(lead) {
+  const age = Date.now() - Date.parse(lead.jobs_checked);
+  return age >= 0 && age < 24 * 60 * 60 * 1000;
+}
+
+function read(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(storagePrefix + key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function write(key, value) {
+  try {
+    localStorage.setItem(storagePrefix + key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function evidenceTags(lead, signals) {
+  const tags = element("div", "", "evidence");
+  for (const [present, label] of [
+    [hasFunding(signals), "Reported funding"],
+    [hasLaunch(signals), "YC launch"],
+    [jobMatches(lead).length, "PM role found"],
+  ]) {
+    if (present) tags.append(element("span", label));
+  }
+  return tags;
+}
+
+function watchButton(lead) {
+  const key = companyKey(lead);
+  const saved = Object.hasOwn(read("watchlist", {}), key);
+  const wrapper = element("div", "", "job-actions");
+  const button = element("button", saved ? "Remove from watchlist" : "Add to watchlist", "button");
+  const status = element("span", "");
+  status.setAttribute("role", "status");
+  button.type = "button";
+  button.addEventListener("click", () => {
+    const watchlist = Object.assign(Object.create(null), read("watchlist", {}));
+    if (Object.hasOwn(watchlist, key)) delete watchlist[key];
+    else watchlist[key] = { name: lead.company, seen: signalKeys(lead) };
+    if (write("watchlist", watchlist)) {
+      button.textContent = Object.hasOwn(watchlist, key) ? "Remove from watchlist" : "Add to watchlist";
+      status.textContent = Object.hasOwn(watchlist, key) ? "Saved on this browser." : "Removed.";
+      document.dispatchEvent(new Event("watchlist-change"));
+    } else {
+      status.textContent = "Browser storage is unavailable.";
+    }
+  });
+  wrapper.append(button, status);
+  return wrapper;
+}
+
+function datedSignals(lead, cutoff, now) {
+  return lead.signals.filter(signal => {
+    const timestamp = Date.parse(signal.published);
+    return timestamp >= cutoff && timestamp <= now;
+  });
+}
+
+function renderOverview(entries) {
+  const overview = select("overview");
+  const counts = [
+    ["Companies with reported funding", entries.filter(([, signals]) => hasFunding(signals)).length],
+    ["Companies with YC launches", entries.filter(([, signals]) => hasLaunch(signals)).length],
+    ["Companies with PM roles found in the last 24 hours",
+      entries.filter(([lead]) => jobMatches(lead).length).length],
+  ];
+  overview.replaceChildren(...counts.map(([label, count]) => {
+    const tile = element("article", "");
+    tile.append(element("strong", count), element("span", label));
+    return tile;
+  }));
+  overview.hidden = false;
+}
+
+function home(leads) {
+  setOptions("stage", leads.map(lead => lead.stage).filter(Boolean));
+  setOptions("signal", leads.flatMap(lead => lead.signals.map(signal => signal.signal_type)).filter(Boolean));
+  select("filters").hidden = false;
+  select("saved-filters").hidden = false;
+  select("load-filters").disabled = !read("filters", null);
+  const company = queryParams.get("company");
+  if (company) select("search").value = company;
+  const [search, range, stage, signal, openings] = filters;
+  const now = Date.now();
+  const entries = leads.map(lead => [lead, datedSignals(lead, 0, now)]);
+  const oldest = entries.reduce((earliest, [, signals]) => signals.reduce(
+    (first, item) => Math.min(first, Date.parse(item.published)), earliest), Infinity);
+
+  function render() {
+    const query = search.value.trim().toLowerCase();
+    const cutoff = fromDate(range.value, now);
+    const inRange = entries.map(([lead, signals]) =>
+      [lead, signals.filter(item => Date.parse(item.published) >= cutoff)]).filter(([, signals]) => signals.length);
+    renderOverview(inRange);
+    const matches = [];
+    for (const [lead, signals] of inRange) {
+      const selected = signals.filter(item => !signal.value || item.signal_type === signal.value);
+      if (selected.length && (!stage.value || lead.stage === stage.value) &&
+          (!openings.checked || jobMatches(lead).length) &&
+          [lead.company, lead.sector, lead.key_people].join(" ").toLowerCase().includes(query)) {
+        matches.push(card(lead, selected));
+      }
+    }
+    const coverage = select("coverage");
+    coverage.hidden = false;
+    coverage.textContent = "Overview counts companies from tracked sources in the selected date range." +
+      (["6-months", "year"].includes(range.value) && Number.isFinite(oldest)
+        ? " Oldest recorded signal " + date(oldest) + ". Historical coverage is partial."
+        : "");
+    select("count").textContent = matches.length
+      ? "Showing " + matches.length + " of " + leads.length + " archived startups"
+      : "No startups match these filters.";
+    select("results").replaceChildren(...matches);
+  }
+  select("save-filters").addEventListener("click", () => {
+    const saved = write("filters", { search: search.value, range: range.value, stage: stage.value,
+      signal: signal.value, openings: openings.checked });
+    select("filter-status").textContent = saved ? "Filters saved on this browser." : "Browser storage is unavailable.";
+    if (saved) select("load-filters").disabled = false;
+  });
+  select("load-filters").addEventListener("click", () => {
+    const saved = read("filters", {});
+    search.value = saved.search ?? "";
+    for (const [control, value, fallback] of [
+      [range, saved.range, "month"], [stage, saved.stage, ""], [signal, saved.signal, ""],
+    ]) {
+      control.value = Array.from(control.options).some(option => option.value === value) ? value : fallback;
+    }
+    openings.checked = saved.openings === true;
+    select("filter-status").textContent = "Saved filters applied.";
+    render();
+  });
+  filters.forEach(filter => filter.addEventListener("input", render));
+  render();
+}
+
+function profile(workspace, lead) {
+  if (!lead) {
+    workspace.append(element("p", "This startup is no longer in the published archive."));
+    return;
+  }
+  const signals = datedSignals(lead, 0, Date.now())
+    .sort((a, b) => Date.parse(b.published) - Date.parse(a.published));
+  const intro = element("p", "", "job-actions");
+  if (lead.company_url) intro.append(link("Company website ↗", lead.company_url));
+  if (intro.childElementCount) workspace.append(intro);
+  workspace.append(card(lead, signals, false));
+}
+
+function watchlistView(workspace, leadsByKey) {
+  const list = element("div", "");
+  const status = element("p", "", "meta");
+  status.setAttribute("role", "status");
+  workspace.append(element("p", "Saved on this browser. New signals appear here after the next published refresh."), status, list);
+  function render() {
+    const saved = Object.entries(read("watchlist", {}));
+    list.replaceChildren();
+    if (!saved.length) list.append(element("p", "Open a startup on Home to add it to your watchlist."));
+    for (const [key, entry] of saved) {
+      const lead = leadsByKey.get(key);
+      const tile = element("article", "");
+      const heading = element("h2", entry.name);
+      tile.append(heading);
+      if (lead) {
+        const anchor = element("a", lead.company);
+        anchor.href = profileUrl(lead);
+        heading.replaceChildren(anchor);
+        const keys = signalKeys(lead);
+        const newItems = lead.signals.filter((_, index) => !entry.seen.includes(keys[index]));
+        tile.append(element("p", newItems.length ? newItems.length + " new signals" : "No new signals", "meta"));
+        const links = element("ul", "");
+        for (const item of newItems) {
+          const row = element("li", "");
+          row.append(link(item.title, item.link));
+          links.append(row);
+        }
+        if (newItems.length) {
+          const mark = element("button", "Mark signals read", "button");
+          mark.type = "button";
+          mark.addEventListener("click", () => {
+            const latest = read("watchlist", {});
+            if (!Object.hasOwn(latest, key)) return render();
+            latest[key].seen = [...new Set([...latest[key].seen, ...keys])];
+            if (write("watchlist", latest)) {
+              status.textContent = "Signals marked read.";
+              render();
+            } else status.textContent = "Browser storage is unavailable.";
+          });
+          tile.append(links, element("div", "", "job-actions tools-row"));
+          tile.lastChild.append(mark);
+        }
+        tile.append(watchButton(lead));
+      } else {
+        tile.append(element("p", "Outside the current archive.", "meta"), watchButton({ company: entry.name, signals: [] }));
+      }
+      list.append(tile);
+    }
+  }
+  document.addEventListener("watchlist-change", render);
+  render();
+}
+
+function compare(workspace, leadsByKey) {
+  const options = [...leadsByKey.entries()].sort(([, a], [, b]) => a.company.localeCompare(b.company));
+  const picker = element("div", "", "compare-picker");
+  const results = element("div", "", "compare-grid");
+  const status = element("p", "", "meta");
+  status.setAttribute("role", "status");
+  const controls = [1, 2, 3].map(index => {
+    const label = element("label", "Startup " + index + (index === 3 ? " (optional)" : ""));
+    const control = element("select", "");
+    control.append(new Option("Choose a startup", ""), ...options.map(([key, lead]) => new Option(lead.company, key)));
+    label.append(control);
+    picker.append(label);
+    return control;
+  });
+  function render() {
+    const keys = controls.map(control => control.value).filter(Boolean);
+    const selected = [...new Set(keys)];
+    controls.forEach(control => Array.from(control.options).forEach(option => {
+      option.disabled = option.value !== control.value && selected.includes(option.value);
+    }));
+    status.textContent = selected.length < 2 ? "Choose two or three startups to compare." : "";
+    results.replaceChildren(...(selected.length < 2 ? [] : selected.map(key => {
+      const lead = leadsByKey.get(key);
+      const signals = datedSignals(lead, 0, Date.now())
+        .sort((a, b) => Date.parse(b.published) - Date.parse(a.published));
+      const tile = card(lead, signals.slice(0, 3));
+      const funding = signals.find(item => hasFunding([item]) && item.amount && item.amount !== "Unknown");
+      const summary = element("p", funding
+        ? "Latest recorded funding with disclosed amount · " + funding.amount + " · " + date(funding.published)
+        : "No disclosed funding amount in the archive", "meta");
+      tile.insertBefore(summary, tile.querySelector("h3"));
+      return tile;
+    })));
+  }
+  controls.forEach(control => control.addEventListener("change", render));
+  workspace.append(picker, status, results);
+  render();
+}
+
 try {
   const response = await fetch("signals.json", { cache: "no-cache" });
   if (!response.ok) throw new Error("Snapshot unavailable");
   const { updated, leads } = await response.json();
   document.body.dataset.snapshotUpdated = updated;
-  select("updated").textContent = `Last updated ${new Date(updated).toLocaleString()}`;
-  setOptions("stage", leads.map(lead => lead.stage));
-  setOptions("signal", leads.flatMap(lead => lead.signals.map(signal => signal.signal_type)));
-  select("filters").hidden = false;
-  const company = new URLSearchParams(location.search).get("company");
-  if (company) select("search").value = company;
-  function render() {
-    const [search, range, stage, signal, openings] = filters;
-    const query = search.value.trim().toLowerCase();
-    const now = new Date();
-    const cutoff = fromDate(range.value, now);
-    let oldest = Infinity;
-    const matches = [];
-    for (const lead of leads) {
-      const datedSignals = lead.signals.filter(item => {
-        const time = Date.parse(item.published);
-        if (!Number.isFinite(time) || time > now.getTime()) return false;
-        oldest = Math.min(oldest, time);
-        return time >= cutoff && (!signal.value || item.signal_type === signal.value);
-      });
-      if (datedSignals.length && (!stage.value || lead.stage === stage.value) &&
-          (!openings.checked || lead.jobs?.length) &&
-          [lead.company, lead.sector, lead.key_people].join(" ").toLowerCase().includes(query)) {
-        matches.push(card(lead, datedSignals));
-      }
+  select("updated").textContent = "Last updated " + new Date(updated).toLocaleString();
+  const workspace = select("workspace");
+  if (workspace) {
+    const leadsByKey = new Map(leads.map(lead => [companyKey(lead), lead]));
+    const company = queryParams.get("company");
+    const lead = leadsByKey.get(company);
+    const view = queryParams.get("view");
+    const title = company ? lead?.company ?? "Startup profile" : view === "compare" ? "Compare startups" : "Watchlist";
+    select("workspace-title").textContent = title;
+    document.title = title + " · Startup Signal Tracker";
+    const navLink = [...document.querySelectorAll(".top-nav a")].find(anchor =>
+      new URL(anchor.href).searchParams.get("view") === (view === "compare" ? "compare" : "watchlist"));
+    if (company) profile(workspace, lead);
+    else {
+      navLink?.setAttribute("aria-current", "page");
+      if (view === "compare") compare(workspace, leadsByKey);
+      else watchlistView(workspace, leadsByKey);
     }
-    const coverage = select("coverage");
-    coverage.hidden = !(range.value === "6-months" || range.value === "year");
-    if (!coverage.hidden) {
-      coverage.textContent = Number.isFinite(oldest)
-        ? `Oldest recorded signal: ${date(oldest)}. Historical coverage is partial while the archive grows.`
-        : "No dated signals have been recorded yet.";
-    }
-    select("count").textContent = matches.length
-      ? `Showing ${matches.length} of ${leads.length} archived startups`
-      : "No startups match these filters.";
-    select("results").replaceChildren(...matches);
-  }
-  filters.forEach(filter => filter.addEventListener("input", render));
-  render();
-} catch {
+  } else home(leads);
+} catch (error) {
+  console.error(error);
   select("updated").textContent = "The latest run is unavailable. Try refreshing the page.";
 }
