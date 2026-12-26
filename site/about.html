@@ -7,20 +7,20 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="about.css">
   <script type="module" src="about.js"></script>
+  <link rel="stylesheet" href="shell.css">
 </head>
-<body class="about-page">
-  <main class="about-main">
-    <nav class="top-nav" aria-label="Main navigation">
-      <a href="index.html">Home</a>
-      <a href="discover.html">Discover</a>
-      <a href="news.html">News</a>
-      <a href="workspace.html?view=watchlist">Watchlist</a>
-      <a href="workspace.html?view=compare">Compare</a>
-      <a href="about.html" aria-current="page">About me</a>
-      <a href="https://www.linkedin.com/in/aabhishek-singh/" target="_blank" rel="noopener noreferrer">My LinkedIn ↗</a>
+<body class="product-page about-page">
+  <nav class="site-nav" aria-label="Main navigation">
+      <div class="site-nav-inner">
+        <a class="site-brand" href="index.html" aria-label="Startup Signal Tracker home"><span class="site-mark" aria-hidden="true"></span><span>Startup Signal<small>Tracker</small></span></a>
+        <div class="site-tabs"><a href="index.html" data-tab="home">Home</a><a href="discover.html" data-tab="discovery">Discovery</a><a href="news.html" data-tab="news">News</a><a href="workspace.html?view=watchlist" data-tab="watchlist">Watchlist</a><a href="workspace.html?view=compare" data-tab="compare">Compare</a></div>
+        <a href="about.html" data-tab="about" aria-current="page" class="site-about">About Me</a>
+      </div>
     </nav>
+  <main class="about-main">
     <section class="about-hero" aria-labelledby="profile-title">
       <div class="about-intro">
+        <p class="app-kicker">About Me</p>
         <p class="about-role">Product Manager · UC Davis MBA</p>
         <h1 id="profile-title">Abhishek Singh</h1>
         <p class="about-lead">I build AI tools that turn messy information into decisions people can review and act on.</p>
@@ -94,6 +94,10 @@
       <h2>Contact</h2>
       <a href="mailto:abhisheksngh1807@gmail.com">abhisheksngh1807@gmail.com</a>
     </section>
+    <footer class="site-footer">
+      <span>Startup Signal Tracker · Built by Abhishek Singh</span>
+      <nav aria-label="About and information"><a href="discover.html#methodology">Methodology</a><a href="about.html">About Me</a><a href="https://github.com/codegeekAbhi/startup-signal-tracker" target="_blank" rel="noopener noreferrer">GitHub ↗</a></nav>
+    </footer>
   </main>
 </body>
 </html>

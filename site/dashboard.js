@@ -484,6 +484,23 @@ function compare(workspace, leadsByKey) {
   render();
 }
 
+// Set the workspace heading and active tab immediately, even while data loads.
+const workspaceRoot = select("workspace");
+const workspaceCompany = queryParams.get("company");
+const workspaceView = queryParams.get("view") === "compare" ? "compare" : "watchlist";
+if (workspaceRoot) {
+  const tab = workspaceCompany ? "discovery" : workspaceView;
+  document.querySelector('.site-tabs [data-tab="' + tab + '"]')?.setAttribute("aria-current", "page");
+  const label = workspaceCompany ? "Startup profile" : workspaceView === "compare" ? "Compare startups" : "Watchlist";
+  select("workspace-title").textContent = label;
+  select("workspace-kicker").textContent = workspaceCompany ? "Startup intelligence" : "Your research";
+  select("workspace-description").textContent = workspaceCompany
+    ? "Review company signals, hiring activity, and the evidence behind its PM fit."
+    : workspaceView === "compare" ? "Compare up to three startups and evaluate their funding, roles, and fit."
+    : "Track saved startups and revisit their latest signals.";
+  document.title = label + " · Startup Signal Tracker";
+}
+
 try {
   const response = await fetch("signals.json", { cache: "no-cache" });
   if (!response.ok) throw new Error("Snapshot unavailable");
@@ -499,11 +516,8 @@ try {
     const title = company ? lead?.company ?? "Startup profile" : view === "compare" ? "Compare startups" : "Watchlist";
     select("workspace-title").textContent = title;
     document.title = title + " · Startup Signal Tracker";
-    const navLink = [...document.querySelectorAll(".top-nav a")].find(anchor =>
-      new URL(anchor.href).searchParams.get("view") === (view === "compare" ? "compare" : "watchlist"));
     if (company) profile(workspace, lead);
     else {
-      navLink?.setAttribute("aria-current", "page");
       if (view === "compare") compare(workspace, leadsByKey);
       else watchlistView(workspace, leadsByKey);
     }
