@@ -65,7 +65,8 @@ body.product-page {
 .product-page #filters, .product-page #methodology {scroll-margin-top: 100px;}
 .product-page .compare-picker label {color:#c8d9e8; font-size:.85rem;}
 .product-page .news-tile h2 a {color:var(--site-text);}
-.product-page .news-tile p {color:var(--site-muted);}
+.news-page .news-tile p {color:#c1d2e4;}
+.news-page .news-tile .news-topic {color:#9bd5ff;}
 .product-page .app-header .button {white-space:nowrap;}
 @media (max-width: 820px) {
   .site-nav-inner {grid-template-columns: 1fr auto; gap: 6px 12px; padding-block: 10px 8px; min-height: 0;}
@@ -92,7 +93,7 @@ body.product-page {
 /* Override the old news-specific background and filter grid. */
 html {scrollbar-gutter:stable;}
 body.product-page[data-snapshot="news.json"] .news-tile {
-  background:var(--app-panel); color:var(--app-ink); border-color:var(--app-line);
+  background:#10243a; color:#f4f8ff; border-color:#34516d;
 }
 body.product-page[data-snapshot="news.json"] .news-tile:hover {border-color:#6496bf;}
 body.product-page[data-snapshot="news.json"] #filters {grid-template-columns:repeat(2,minmax(0,260px));}
