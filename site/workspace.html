@@ -7,21 +7,25 @@
   <link rel="stylesheet" href="style.css">
   <script type="module" src="dashboard.js"></script>
 </head>
-<body class="home-page">
+<body class="home-page product-page workspace-page">
   <main>
     <nav class="top-nav" aria-label="Main navigation">
-      <a href="index.html">Home</a>
-      <a href="news.html">News</a>
-      <a href="workspace.html?view=watchlist">Watchlist</a>
-      <a href="workspace.html?view=compare">Compare</a>
-      <a href="about.html">About me</a>
-      <a href="https://www.linkedin.com/in/aabhishek-singh/" target="_blank" rel="noopener noreferrer">My LinkedIn ↗</a>
+      <a class="app-brand" href="index.html"><span class="app-mark" aria-hidden="true"></span><span>Startup Signal<small>Tracker</small></span></a>
+      <div class="app-links">
+        <a href="discover.html">Discover</a>
+        <a href="news.html">News</a>
+        <a href="workspace.html?view=watchlist">Watchlist</a>
+        <a href="workspace.html?view=compare">Compare</a>
+      </div>
+      <a class="app-about" href="about.html">About</a>
     </nav>
     <section class="startup-panel" aria-labelledby="workspace-title">
       <h1 id="workspace-title">Startup Signal Tracker</h1>
       <p id="updated" class="meta" role="status">Loading the latest run…</p>
       <div id="workspace"></div>
     </section>
+    <footer class="app-footer"><a href="index.html">Startup Signal Tracker</a><span>Built by Abhishek Singh</span><a href="discover.html#methodology">Methodology</a></footer>
   </main>
 </body>
 </html>
+

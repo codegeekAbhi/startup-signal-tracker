@@ -214,3 +214,126 @@ body[data-snapshot="news.json"] :is(#count, #refresh-status):not(:empty) {
 .methodology { margin-top: 1rem; scroll-margin-top: 1rem; }
 .methodology dt { font-weight: 700; margin-top: .8rem; }
 .methodology dd { margin: .25rem 0 0; }
+
+
+/* Product workspace: keep the personal About page separate from the intelligence UI. */
+body.product-page {
+  --app-bg:#091321; --app-panel:#0f1e2f; --app-surface:#142538; --app-line:#2b4056; --app-ink:#eef5ff; --app-muted:#aec0d3; --app-accent:#a2d8ff;
+  margin:0; min-height:100vh; isolation:isolate; background:radial-gradient(ellipse at 75% 4%,#102a47 0,transparent 36rem),var(--app-bg); color:var(--app-ink); color-scheme:dark;
+  font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+body.product-page::before {display:none}
+.product-page main,.product-page.home-page main {max-width:1450px; padding:0 clamp(18px,4.5vw,64px) 28px}
+.product-page a {color:var(--app-accent);text-decoration:none;text-underline-offset:3px}
+.product-page a:hover {text-decoration:underline}
+.product-page :is(a,button,input,select):focus-visible {outline:2px solid #b4ddff;outline-offset:3px}
+.product-page .top-nav,.product-page.home-page .top-nav,body.product-page[data-snapshot="news.json"] .top-nav {
+  width:100%;max-width:none;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:20px 0;margin:0 0 28px;border:0;border-bottom:1px solid var(--app-line);border-radius:0;background:transparent
+}
+.product-page .top-nav a {color:var(--app-muted);padding:10px 12px;border-radius:7px;min-height:42px;font-size:14px;font-weight:600}
+.product-page .top-nav a[aria-current="page"] {background:#1b3856;color:#d6edff}
+.product-page .top-nav a:hover {color:#fff}
+.product-page .top-nav a.app-brand {display:flex;align-items:center;gap:12px;color:#eff7ff;padding:0;white-space:nowrap;letter-spacing:-.035em;font-size:17px;line-height:1.1}
+.app-brand small {display:block;font-size:10px;color:#9ab0ca;letter-spacing:.09em;text-transform:uppercase;margin-top:4px;font-weight:550}
+.app-mark {display:inline-block;width:35px;height:35px;border:1px solid #72bfff9c;border-radius:50%;background:conic-gradient(from 20deg,transparent 0 74%,#8ddcff 99%),radial-gradient(circle,#a7dcff 0 9%,transparent 10% 29%,#98d6ff6b 30% 34%,transparent 35% 54%,#81beff7a 55% 58%,transparent 60%);box-shadow:0 0 20px #6cbaff2e;flex-shrink:0}
+.product-page .app-links {display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.product-page .app-about {margin-left:auto}
+.product-page .app-header,body.product-page[data-snapshot="news.json"] main > header {padding:0 0 18px;background:none;border:0;gap:24px;align-items:end;border-bottom:1px solid var(--app-line);border-radius:0}
+.product-page h1 {font-size:clamp(2.2rem,5vw,3.7rem);font-weight:560;letter-spacing:-.055em;color:#f5f9ff;line-height:1.04}
+.product-page .app-kicker {font-size:.75rem;font-weight:650;text-transform:uppercase;letter-spacing:.12em;color:#90c6ff;margin:0 0 12px}
+.product-page .app-header p:not(.app-kicker) {color:var(--app-muted);max-width:52ch}
+.product-page #updated,.product-page #count,.product-page .meta {color:var(--app-muted);font-size:.86rem}
+.product-page #refresh-status,body.product-page[data-snapshot="news.json"] :is(#count,#refresh-status):not(:empty) {background:none;color:#c3d6ea;border:none;padding:0}
+.product-page .button {display:inline-flex;align-items:center;justify-content:center;border:1px solid #a2d8ff;border-radius:8px;background:#a2d8ff;color:#091525;min-height:42px;padding:.58rem .8rem;font-size:.84rem;font-weight:700;cursor:pointer;text-decoration:none;line-height:1.2}
+.product-page .button:hover {background:#e0f1ff;color:#07111f;text-decoration:none}
+.product-page .button:disabled {opacity:.5;cursor:default}
+.product-page .button.secondary,.product-page .refresh-button,.product-page .tools-row .button,.product-page .job-actions .button {background:#14283c;border-color:#42617d;color:#cde7ff}
+.product-page .button.secondary:hover,.product-page .refresh-button:hover,.product-page .tools-row .button:not(:disabled):hover,.product-page .job-actions .button:hover {background:#254765;color:#fff}
+.product-page .startup-panel,.product-page.home-page .startup-panel {margin:20px 0 0;padding:0;border:none;border-radius:0;background:transparent}
+.product-page .market-brief {border:1px solid var(--app-line);background:linear-gradient(140deg,#12283e,#0e1c2d 68%);padding:clamp(16px,3vw,26px);border-radius:15px;margin:0 0 30px}
+.product-page .market-brief > h3 {font-size:1.25rem;margin:0;letter-spacing:-.02em}
+.product-page .market-brief a {font-size:.85rem}
+.product-page .overview {margin:20px 0 13px;gap:11px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.product-page article,.product-page .overview article,.product-page .compare-grid article,.product-page #workspace article,.product-page.home-page #results article,.product-page .news-tile {background:var(--app-panel);border:1px solid var(--app-line);box-shadow:none;color:var(--app-ink);border-radius:12px;padding:20px}
+.product-page .overview article {background:linear-gradient(145deg,#1b354f,#102236);padding:17px;min-height:112px}
+.product-page .overview strong {color:#e1f2ff;font-size:2.2rem;font-weight:540;line-height:1.08;letter-spacing:-.06em;font-variant-numeric:tabular-nums;margin-bottom:8px}
+.product-page .overview article span {color:#b6c8db;font-size:.82rem;line-height:1.4}
+.product-page .brief-grid section,.product-page .profile-evidence {background:var(--app-panel);border:1px solid var(--app-line);border-radius:12px;color:var(--app-ink)}
+.product-page .brief-grid h4 {font-size:.99rem;letter-spacing:-.015em}
+.product-page #opportunities {padding-left:1.15rem}
+.product-page #opportunities li {margin-bottom:.6rem}
+.product-page #sector-counts .sector-bar {grid-template-columns:minmax(0,1fr) minmax(30px,1fr) auto;font-size:.84rem;line-height:1.45}
+.product-page meter {accent-color:#88ceff}
+.product-page meter::-webkit-meter-bar {background:#233e59;border:0}
+.product-page meter::-webkit-meter-optimum-value {background:#78bfff}
+.product-page .discovery-title {display:flex;align-items:center;justify-content:space-between}
+.product-page .discovery-title h3 {font-size:1.42rem;font-weight:620;letter-spacing:-.035em;margin:0}
+.product-page #filters,body.product-page[data-snapshot="news.json"] #filters {margin:13px 0 0;padding:16px;display:grid;grid-template-columns:minmax(160px,1.45fr) repeat(4,minmax(105px,1fr)) minmax(130px,auto);align-items:end;gap:12px;border:1px solid var(--app-line);border-radius:12px;background:var(--app-panel)}
+.product-page.news-page #filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+.product-page #filters label {min-width:0;color:#c8d9e8;font-size:.78rem;gap:6px}
+.product-page input,.product-page select {background:#0a1828;border:1px solid #405970;color:#e9f5ff;padding:10px;border-radius:7px;width:100%;min-width:0;min-height:42px;font-size:.85rem}
+.product-page input::placeholder {color:#91a9bf}
+.product-page input[type="checkbox"] {width:18px;min-height:18px;accent-color:#84caff}
+.product-page #saved-filters {display:flex;align-items:center;gap:8px;margin:12px 0}
+.product-page #filter-status,.product-page [role="status"] {color:#aec4d9;font-size:.85rem}
+.product-page #results {grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
+.product-page #results .discovery-card {display:flex;flex-direction:column;gap:10px;padding:19px}
+.product-page.home-page #results h2,.product-page.home-page #results article:nth-child(even) h2 {background:none;margin:0;padding:0;color:var(--app-ink);font-size:1.28rem;line-height:1.18;letter-spacing:-.035em}
+.product-page .card-head {display:flex;justify-content:space-between;gap:14px;align-items:start}
+.product-page .card-head h2 a {color:#eaf5ff}
+.product-page .card-head p.meta {margin:7px 0 0}
+.product-page .fit-badge {font-size:1.05rem;letter-spacing:-.04em;font-weight:700;color:#c4e7ff;border:1px solid #436b8b;background:#1b3852;padding:8px;border-radius:8px;margin:0;white-space:nowrap}
+.product-page .evidence {gap:5px}
+.product-page .evidence:empty {display:none}
+.product-page .evidence span {background:#173650;color:#b7dcff;border:1px solid #345779;font-size:.71rem;font-weight:650;padding:.2rem .45rem;line-height:1.4;border-radius:5px}
+.product-page .score {display:inline-block;align-self:flex-start;color:#bbd8f5;background:#172a40;border-radius:5px;font-size:.79rem;font-weight:650;margin:0;padding:4px 7px}
+.product-page .card-rationale {font-size:.9rem;line-height:1.55;color:#d3e0ed;margin:0}
+.product-page .discovery-card h3 {font-size:.78rem;text-transform:uppercase;letter-spacing:.055em;color:#a9c6df;margin:5px 0 0}
+.product-page .card-signals {margin:0;padding-left:1rem;display:grid;gap:7px;font-size:.85rem}
+.product-page .card-signals .meta {display:block;font-size:.72rem;margin-top:3px}
+.product-page .job-status {color:#b9cddd;font-size:.79rem;margin:0;padding:10px 0;border-top:1px solid var(--app-line);line-height:1.4}
+.product-page .job-status.found {color:#96e4d0}
+.product-page .card-actions {display:flex;gap:9px;flex-wrap:wrap;align-items:flex-start;margin-top:auto}
+.product-page .card-actions .job-actions {margin:0;flex:1;align-items:center}
+.product-page .card-actions .job-actions span {font-size:.75rem}
+.product-page .card-actions > .button {flex:0 0 auto}
+.product-page #results article:hover,.product-page .news-tile:hover {border-color:#6496bf}
+.product-page .job-actions a {color:#b7dcff;background:#12263a;border-color:#3a5572}
+.product-page .job-actions a:hover {background:#1d3c59}
+.product-page #workspace {margin-top:20px}
+.product-page #workspace > article,.product-page #workspace .profile-evidence {max-width:960px}
+.product-page #workspace .compare-grid article {max-width:none}
+.product-page .compare-picker {background:var(--app-panel);padding:16px;border:1px solid var(--app-line);border-radius:12px}
+.product-page .compare-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))}
+.product-page .methodology {background:var(--app-panel)!important;border:1px solid var(--app-line)!important;padding:clamp(18px,3vw,25px)!important;border-radius:12px!important;margin-top:28px!important}
+.product-page .methodology h2 {font-size:1.3rem}
+.product-page .methodology dt {color:#c9e4ff}
+.product-page .methodology dd {color:#b1c5d8;font-size:.9rem;max-width:90ch}
+.product-page .app-footer {display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:45px;padding:18px 0 0;border-top:1px solid var(--app-line);color:#a5b9cc;font-size:.8rem}
+.product-page .news-tile {padding:17px}
+.product-page .news-thumb-fallback {background:#1a3753;color:#bddeff}
+.product-page .news-topic {color:#96cfff}
+.sr-only {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:1120px) {
+  .product-page #filters {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:650px) {
+  .product-page .top-nav,.product-page.home-page .top-nav,body.product-page[data-snapshot="news.json"] .top-nav {flex-wrap:wrap;gap:8px;margin:0 0 20px;padding:14px 0}
+  .product-page .app-links {order:3;width:100%;justify-content:space-between;gap:3px}
+  .product-page .top-nav .app-links a {padding:10px 8px;font-size:12px;min-height:44px}
+  .product-page .app-about {margin-left:auto}
+  .product-page .overview {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .product-page .overview article {min-height:96px;padding:10px}
+  .product-page .overview strong {font-size:1.65rem}
+  .product-page .overview article span {font-size:.7rem}
+  .product-page .brief-grid {grid-template-columns:1fr}
+  .product-page #filters,.product-page.news-page #filters {grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}
+  .product-page #filters label:first-child {grid-column:1/-1}
+  .product-page .startup-panel {margin-top:18px}
+  .product-page .button {min-height:44px}
+  .product-page .app-header {align-items:start}
+}
+
+.product-page #filters {scroll-margin-top:16px}
+.product-page .empty-view h2 {margin-bottom:10px}
+.product-page .empty-view .button {margin-top:8px}
