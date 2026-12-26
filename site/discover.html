@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Discover startups | Startup Signal Tracker</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="dashboard.js"></script>
+  <script type="module" src="refresh-controls.js"></script>
+</head>
+<body class="home-page product-page discovery-page" data-snapshot="signals.json">
+  <main>
+    <nav class="top-nav" aria-label="Main navigation">
+      <a class="app-brand" href="index.html"><span class="app-mark" aria-hidden="true"></span><span>Startup Signal<small>Tracker</small></span></a>
+      <div class="app-links">
+        <a href="discover.html" aria-current="page">Discover</a>
+        <a href="news.html">News</a>
+        <a href="workspace.html?view=watchlist">Watchlist</a>
+        <a href="workspace.html?view=compare">Compare</a>
+      </div>
+      <a class="app-about" href="about.html">About</a>
+    </nav>
+    <header class="app-header">
+      <div>
+        <p class="app-kicker">Startup intelligence</p>
+        <h1>Discover startups</h1>
+        <p>Find relevant product roles, understand recent signals, and verify the evidence.</p>
+        <p id="updated" role="status">Loading the latest run…</p>
+      </div>
+      <div class="header-actions">
+        <a class="button secondary" href="#filters">Search archive ↓</a>
+        <a class="button secondary" href="#methodology">Methodology</a>
+        <button type="button" class="button refresh-button" id="refresh-content">Refresh content ↻</button>
+      </div>
+    </header>
+    <p id="refresh-status" class="meta" role="status" hidden></p>
+    <section class="startup-panel" aria-labelledby="startup-results-title">
+      <h2 id="startup-results-title" class="sr-only">Startup research</h2>
+      <section id="market-brief" class="market-brief" aria-labelledby="brief-title" hidden>
+        <h3 id="brief-title">Startup activity</h3>
+        <p id="coverage" class="meta"></p>
+        <div id="overview" class="overview" aria-label="Activity counts"></div>
+        <div class="brief-grid">
+          <section aria-labelledby="opportunities-title">
+            <h4 id="opportunities-title">Emerging opportunities</h4>
+            <p class="meta">Up to three startups with a recent signal and a PM role found in the last 24 hours.</p>
+            <ul id="opportunities"></ul>
+          </section>
+          <section aria-labelledby="sector-title">
+            <h4 id="sector-title">Funded startups by sector</h4>
+            <p class="meta">Company counts for up to five sectors in the selected date range.</p>
+            <ul id="sector-counts"></ul>
+          </section>
+        </div>
+        <a href="#methodology">How the tracker scores and checks data</a>
+      </section>
+      <div class="discovery-title"><h3>Explore the archive</h3></div>
+      <section id="filters" aria-label="Filter startups and set briefing date range" hidden>
+        <label>Search<input id="search" type="search" placeholder="Company, sector, or person"></label>
+        <label>Date range
+          <select id="date-range">
+            <option value="today">Today</option>
+            <option value="7">Last 7 days</option>
+            <option value="month" selected>Last month</option>
+            <option value="6-months">Last 6 months</option>
+            <option value="year">Last year</option>
+          </select>
+        </label>
+        <label>Stage<select id="stage"><option value="">All stages</option></select></label>
+        <label>Signal<select id="signal"><option value="">All signals</option></select></label>
+        <label>Sort by<select id="sort"><option value="recent">Most recent signal</option><option value="fit">Highest PM fit</option><option value="name">Company name</option></select></label>
+        <label class="check"><input id="openings" type="checkbox">PM role found (24h)</label>
+      </section>
+      <div id="saved-filters" class="job-actions tools-row" hidden>
+        <button type="button" class="button" id="save-filters">Save filters</button>
+        <button type="button" class="button" id="load-filters" disabled>Apply saved filters</button>
+        <button type="button" class="button secondary" id="reset-filters">Reset filters</button>
+        <span id="filter-status" role="status"></span>
+      </div>
+      <p id="count" aria-live="polite"></p>
+      <section id="results" aria-label="Startup results"></section>
+    </section>
+    <section class="startup-panel methodology" id="methodology" aria-labelledby="methodology-title">
+      <h2 id="methodology-title">Scoring and data sources</h2>
+      <dl>
+        <dt>PM fit</dt>
+        <dd>An AI estimate from 1 to 10 based on source material and the project’s reference profile, which covers enterprise software, AI, data platforms, SaaS, and B2B product work. The model supplies a short rationale. Scores map to outreach suggestions: 8–10 reach out now, 5–7 monitor, and 1–4 skip.</dd>
+        <dt>Funding and launch coverage</dt>
+        <dd>Counts reflect companies in the tracker’s archive. Funding and launch dates come from the linked coverage. Multiple articles can describe the same event. The archive has partial historical coverage.</dd>
+        <dt>Hiring and freshness</dt>
+        <dd>PM roles come from configured job boards when checked successfully within the past 24 hours. A missing match may reflect limited board coverage. Check the original posting before applying.</dd>
+      </dl>
+    </section>
+    <footer class="app-footer"><a href="index.html">Startup Signal Tracker</a><span>Built by Abhishek Singh</span><a href="about.html">About the creator</a><a href="https://github.com/codegeekAbhi/startup-signal-tracker">GitHub ↗</a></footer>
+  </main>
+</body>
+</html>
+

@@ -57,7 +57,7 @@ function tile(story) {
   copy.append(element("p", story.topic, "news-topic"), headline, meta);
   if (story.company) {
     const startup = element("a", `View startup · ${story.company}`, "news-company");
-    startup.href = "index.html?" + new URLSearchParams({ company: story.company });
+    startup.href = "discover.html?" + new URLSearchParams({ company: story.company });
     copy.append(startup);
   }
   card.append(copy);
@@ -114,3 +114,4 @@ try {
 } catch {
   byId("updated").textContent = "The news feed is currently unavailable. Try again after the next refresh.";
 }
+

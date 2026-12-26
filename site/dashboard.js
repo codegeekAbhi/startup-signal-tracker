@@ -111,6 +111,43 @@ function card(lead, visibleSignals, showHeading = true) {
   return node;
 }
 
+function discoveryCard(lead, visibleSignals) {
+  const node = element("article", "", "discovery-card");
+  const heading = element("h2", "");
+  const anchor = element("a", lead.company);
+  anchor.href = profileUrl(lead);
+  heading.append(anchor);
+  const sorted = [...visibleSignals].sort((a,b) => Date.parse(b.published) - Date.parse(a.published));
+  const funding = sorted.find(signal => signal.amount && signal.amount !== "Unknown");
+  const timing = sorted.some(signal => signal.link === lead.link);
+  const identity = [funding?.stage ?? (timing ? lead.stage : ""), funding?.amount ?? (timing ? lead.amount : ""), lead.sector, lead.hq].filter(x => x && x !== "Unknown").join(" · ");
+  const top = element("div", "", "card-head");
+  const title = element("div", "");
+  title.append(heading, element("p", identity || "Company details unavailable", "meta"));
+  top.append(title, element("p", `${lead.fit_score ?? "—"}/10`, "fit-badge"));
+  node.append(top, evidenceTags(lead, sorted));
+  node.append(element("p", `PM fit · ${lead.action ?? "Review evidence"}`, "score"));
+  if (lead.reason && lead.reason !== "Unknown") node.append(element("p", lead.reason, "card-rationale"));
+  node.append(element("h3", "Why now"));
+  const signals = element("ul", "", "card-signals");
+  for (const signal of sorted.slice(0,2)) {
+    const row = element("li", "");
+    row.append(link(signal.title, signal.link), element("span", `${signal.source || "Source unavailable"}${signal.published ? " · " + date(signal.published) : ""}`, "meta"));
+    signals.append(row);
+  }
+  node.append(signals);
+  if (sorted.length > 2) node.append(element("p", "+" + (sorted.length - 2) + " more dated signals in profile", "meta"));
+  const jobs = jobMatches(lead);
+  const status = currentCheck(lead) ? (jobs.length ? jobs.length + (jobs.length===1?" PM role found":" PM roles found") + " · Checked " + date(lead.jobs_checked) : "No matching role on checked board") : "No recent job-board check";
+  node.append(element("p", status, jobs.length ? "job-status found" : "job-status"));
+  const actions = element("div", "", "card-actions");
+  const view = element("a", "View profile ↗", "button");
+  view.href = profileUrl(lead);
+  actions.append(view, watchButton(lead));
+  node.append(actions);
+  return node;
+}
+
 function setOptions(id, values) {
   for (const value of Array.from(new Set(values)).sort()) {
     select(id).append(new Option(value, value));
@@ -253,6 +290,7 @@ function home(leads) {
   const company = queryParams.get("company");
   if (company) select("search").value = company;
   const [search, range, stage, signal, openings] = filters;
+  const sort = select("sort");
   const now = Date.now();
   const entries = leads.map(lead => [lead, datedSignals(lead, 0, now)]);
   const oldest = entries.reduce((earliest, [, signals]) => signals.reduce(
@@ -270,23 +308,25 @@ function home(leads) {
       if (selected.length && (!stage.value || lead.stage === stage.value) &&
           (!openings.checked || jobMatches(lead).length) &&
           [lead.company, lead.sector, lead.key_people].join(" ").toLowerCase().includes(query)) {
-        matches.push(card(lead, selected));
+        matches.push([lead, selected]);
       }
     }
     const coverage = select("coverage");
     coverage.hidden = false;
-    coverage.textContent = "Company counts from tracked sources in the selected date range. Hiring counts use job checks from the past 24 hours." +
+    coverage.textContent = range.options[range.selectedIndex].text + " · Company counts from tracked sources. Hiring counts use job checks from the past 24 hours." +
       (["6-months", "year"].includes(range.value) && Number.isFinite(oldest)
         ? " Oldest recorded signal " + date(oldest) + ". Historical coverage is partial."
         : "");
     select("count").textContent = matches.length
       ? "Showing " + matches.length + " of " + leads.length + " archived startups"
       : "No startups match these filters.";
-    select("results").replaceChildren(...matches);
+    const last = items => Math.max(...items.map(item => Date.parse(item.published)));
+    matches.sort(([a, as], [b, bs]) => sort?.value === "name" ? a.company.localeCompare(b.company) : sort?.value === "fit" ? (Number(b.fit_score) || 0) - (Number(a.fit_score) || 0) || last(bs) - last(as) : last(bs) - last(as));
+    select("results").replaceChildren(...matches.map(([lead, selected]) => discoveryCard(lead, selected)));
   }
   select("save-filters").addEventListener("click", () => {
     const saved = write("filters", { search: search.value, range: range.value, stage: stage.value,
-      signal: signal.value, openings: openings.checked });
+      signal: signal.value, openings: openings.checked, sort: sort?.value });
     select("filter-status").textContent = saved ? "Filters saved on this browser." : "Browser storage is unavailable.";
     if (saved) select("load-filters").disabled = false;
   });
@@ -299,10 +339,18 @@ function home(leads) {
       control.value = Array.from(control.options).some(option => option.value === value) ? value : fallback;
     }
     openings.checked = saved.openings === true;
+    if (sort) sort.value = ["recent","fit","name"].includes(saved.sort) ? saved.sort : "recent";
     select("filter-status").textContent = "Saved filters applied.";
     render();
   });
   filters.forEach(filter => filter.addEventListener("input", render));
+  sort?.addEventListener("input", render);
+  select("reset-filters")?.addEventListener("click", () => {
+    search.value = ""; range.value = "month"; stage.value = ""; signal.value = ""; openings.checked = false;
+    if (sort) sort.value = "recent";
+    select("filter-status").textContent = "Filters reset.";
+    render();
+  });
   render();
 }
 
@@ -332,7 +380,7 @@ function profile(workspace, lead) {
   );
   if (unknowns.length) evidence.append(element("p", unknowns.join(" · ")));
   const method = element("a", "How PM fit is calculated");
-  method.href = "index.html#methodology";
+  method.href = "discover.html#methodology";
   evidence.append(method);
   workspace.append(evidence, card(lead, signals, false));
 }
@@ -345,7 +393,14 @@ function watchlistView(workspace, leadsByKey) {
   function render() {
     const saved = Object.entries(read("watchlist", {}));
     list.replaceChildren();
-    if (!saved.length) list.append(element("p", "Open a startup on Home to add it to your watchlist."));
+    if (!saved.length) {
+      const empty = element("article", "", "empty-view");
+      empty.append(element("h2", "Your watchlist is empty"), element("p", "Open a startup in Discover to save it and follow new signals."));
+      const action = element("a", "Discover startups", "button");
+      action.href = "discover.html";
+      empty.append(action);
+      list.append(empty);
+    }
     for (const [key, entry] of saved) {
       const lead = leadsByKey.get(key);
       const tile = element("article", "");
@@ -457,3 +512,4 @@ try {
   console.error(error);
   select("updated").textContent = "The latest run is unavailable. Try refreshing the page.";
 }
+

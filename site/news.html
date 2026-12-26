@@ -8,19 +8,22 @@
   <script type="module" src="news.js"></script>
   <script type="module" src="refresh-controls.js"></script>
 </head>
-<body data-snapshot="news.json">
+<body class="product-page news-page" data-snapshot="news.json">
   <main>
     <nav class="top-nav" aria-label="Main navigation">
-      <a href="index.html">Home</a>
-      <a href="news.html" aria-current="page">News</a>
-      <a href="workspace.html?view=watchlist">Watchlist</a>
-      <a href="workspace.html?view=compare">Compare</a>
-      <a href="about.html">About me</a>
-      <a href="https://www.linkedin.com/in/aabhishek-singh/" target="_blank" rel="noopener noreferrer">My LinkedIn ↗</a>
+      <a class="app-brand" href="index.html"><span class="app-mark" aria-hidden="true"></span><span>Startup Signal<small>Tracker</small></span></a>
+      <div class="app-links">
+        <a href="discover.html">Discover</a>
+        <a href="news.html" aria-current="page">News</a>
+        <a href="workspace.html?view=watchlist">Watchlist</a>
+        <a href="workspace.html?view=compare">Compare</a>
+      </div>
+      <a class="app-about" href="about.html">About</a>
     </nav>
-    <header>
+    <header class="app-header">
       <div>
-        <h1>Latest News</h1>
+        <p class="app-kicker">Market signals</p>
+        <h1>Latest news</h1>
         <p>Funding, product launches, and developments across startups and tech.</p>
         <p id="updated" role="status">Loading the latest news…</p>
       </div>
@@ -40,6 +43,8 @@
     <p id="count" aria-live="polite"></p>
     <section id="news-results" aria-label="News stories"></section>
     <button id="more" class="button" type="button" hidden>Load more</button>
+    <footer class="app-footer"><a href="index.html">Startup Signal Tracker</a><span>Built by Abhishek Singh</span><a href="discover.html#methodology">Methodology</a></footer>
   </main>
 </body>
 </html>
+
