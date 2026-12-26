@@ -26,19 +26,22 @@
 @media(max-width:450px) and (max-height:700px){.hero h1{font-size:39px}.scene h2{font-size:34px}.scene p:not(.scene-label){font-size:14px;margin:12px 0 14px}.js .scene,.js .scene.solution{bottom:10%}.dash-heading h2{font-size:24px}.dash-heading p{display:none}.dashboard-note{display:block}.dash-top{margin-bottom:8px}.dash-block{padding:8px}.kpi{min-height:67px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .story{height:auto}.js .stage{height:auto;position:relative;min-height:100svh}.js .scene,.js .scene.solution,.js .dashboard-scene{position:relative;margin:50px var(--pad);top:auto;left:auto;right:auto;bottom:auto;transform:none!important;opacity:1!important;pointer-events:auto;max-width:800px;width:auto}.js .scene.hero{margin-top:60px}.js .dashboard-scene{max-width:1100px}.js .progress-hud{display:none}.stage:before{background:linear-gradient(90deg,#07111ff2,#07111f33)}}
 </style>
+<link rel="stylesheet" href="shell.css">
 <script>if(new URLSearchParams(location.search).has("company") || location.hash==="#methodology"){location.replace("discover.html"+location.search+location.hash)}document.documentElement.classList.add("js");</script>
 </head>
-<body>
+<body class="landing-page">
 <a class="skip" href="discover.html">Skip to startup discovery</a>
 <main>
 <section class="story" id="story" aria-label="Startup Signal Tracker product story">
 <div class="stage" id="stage">
 <canvas id="signal-field" aria-hidden="true"></canvas>
-<header class="nav">
-<a class="brand" href="index.html" aria-label="Startup Signal Tracker home"><span class="brandmark" aria-hidden="true"></span><span>Startup Signal<small>Tracker</small></span></a>
-<nav class="navlinks" aria-label="Main navigation"><a href="discover.html">Discover</a><a href="news.html">News</a><a href="workspace.html?view=watchlist">Watchlist</a><a href="workspace.html?view=compare">Compare</a></nav>
-<a class="pill" href="discover.html">Open tracker <span class="arrow" aria-hidden="true">↗</span></a>
-</header>
+<nav class="site-nav" aria-label="Main navigation">
+      <div class="site-nav-inner">
+        <a class="site-brand" href="index.html" aria-label="Startup Signal Tracker home"><span class="site-mark" aria-hidden="true"></span><span>Startup Signal<small>Tracker</small></span></a>
+        <div class="site-tabs"><a href="index.html" data-tab="home" aria-current="page">Home</a><a href="discover.html" data-tab="discovery">Discovery</a><a href="news.html" data-tab="news">News</a><a href="workspace.html?view=watchlist" data-tab="watchlist">Watchlist</a><a href="workspace.html?view=compare" data-tab="compare">Compare</a></div>
+        <a href="about.html" data-tab="about" class="site-about">About Me</a>
+      </div>
+    </nav>
 <section class="scene hero" id="scene-hero" aria-labelledby="hero-title">
 <p class="scene-label">Startup intelligence for product roles</p>
 <h1 id="hero-title">Find the signal.<br><strong>Make your next move.</strong></h1>
@@ -82,14 +85,17 @@
 <article class="feature"><b>Compare</b><h3>Evaluate the evidence.</h3><p>Compare up to three startups and review the signal history, fit rationale, reported funding and available roles.</p><a href="workspace.html?view=compare">Compare startups ↗</a></article>
 <article class="feature"><b>Watchlist</b><h3>Track what changes.</h3><p>Save companies on this browser and revisit their latest signals as new tracker snapshots are published.</p><a href="workspace.html?view=watchlist">Open watchlist ↗</a></article>
 </div>
-<footer class="footer"><span>Startup Signal Tracker · Built by Abhishek Singh</span><nav aria-label="About and information"><a href="discover.html#methodology">Methodology</a><a href="about.html">About the creator</a><a href="https://github.com/codegeekAbhi/startup-signal-tracker" target="_blank" rel="noopener noreferrer">GitHub ↗</a></nav></footer>
+<footer class="site-footer">
+      <span>Startup Signal Tracker · Built by Abhishek Singh</span>
+      <nav aria-label="About and information"><a href="discover.html#methodology">Methodology</a><a href="about.html">About Me</a><a href="https://github.com/codegeekAbhi/startup-signal-tracker" target="_blank" rel="noopener noreferrer">GitHub ↗</a></nav>
+    </footer>
 </section>
 </main>
 <script>
 (() => {
 "use strict";
 const canvas=document.getElementById("signal-field"),ctx=canvas.getContext("2d"),stage=document.getElementById("stage"),story=document.getElementById("story");
-const reduced=matchMedia("(prefers-reduced-motion: reduce)"),panels=["hero","platform","solution","dashboard"].map(x=>document.getElementById("scene-"+x));
+const reduced=matchMedia("(prefers-reduced-motion: reduce), (max-width: 820px) and (max-height: 640px)"),panels=["hero","platform","solution","dashboard"].map(x=>document.getElementById("scene-"+x));
 const dash=document.getElementById("dash-shell"),progress=document.getElementById("progress"),cue=document.getElementById("scroll-cue");
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)},lerp=(a,b,t)=>a+(b-a)*t;
 const ease=(x,a,b)=>smooth((x-a)/(b-a));
